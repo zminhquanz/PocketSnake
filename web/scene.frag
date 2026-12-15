@@ -1,0 +1,548 @@
+in vec2 uv;
+flat in vec4 tile;
+flat in vec4 color;
+uniform sampler2D atlas;
+out vec4 pixel;
+float band(float dist,float width){
+    return 1.0-smoothstep(width*.32,width,abs(dist));
+}
+float glint(vec2 p,float t){
+    float angle=t*6.283185;
+    return smoothstep(.73,.99,abs(dot(normalize(p),vec2(cos(angle),-sin(angle)))));
+}
+float zig(float t){
+    return 4.0*abs(fract(t)-.5)-1.0;
+}
+
+// tile.xy is the quad span in cells. Overlay and pickup use straight alpha.
+vec4 rewindScene(vec2 uv, vec4 tile, vec4 color){
+    float level=floor(tile.w/4096.0);
+    float t=tile.w-level*4096.0;
+    vec2 p=uv*tile.xy;
+    vec2 v=uv-vec2(.5);
+    float falloff=dot(v,v);
+    bool lcd=level==4.0;
+
+    if(tile.z==-34.0){
+        // Smooth periodic masks keep sub-cell detail low contrast at small scales.
+        vec2 wave=.5+.5*cos(p*25.132741);
+        float raster=.012*wave.y;
+        if(level==1.0){
+            raster=.075*(wave.x+wave.y);
+        }else if(level==2.0){
+            float sweep=abs(fract(uv.y-.085*t)-.5);
+            float shine=1.0-smoothstep(.0,.085,sweep);
+            return vec4(vec3(1.0,.74,.29)*shine,.072*wave.y+.022*shine);
+        }else if(level==3.0){
+            raster=.032*wave.y;
+        }else if(lcd){
+            raster=.105*max(wave.x,wave.y)+.028*min(wave.x,wave.y);
+            return vec4(.092,.147,.069,raster);
+        }else if(level==5.0){
+            raster=.065*wave.x+.036*wave.y;
+        }else if(level==6.0){
+            raster=.008*wave.y;
+        }
+        return vec4(.006,.008,.024,raster+.036*falloff);
+    }
+
+    if(tile.z==-33.0){
+        vec2 at=vec2(768.0,256.0)+floor(uv*32.0);
+        vec4 fruit=texelFetch(atlas,ivec2(at),0);
+        if(level==4.0){return vec4(.09,.14,.08,fruit.a);}
+        if(level==1.0){return vec4(.93,1.0,.33,fruit.a);}
+        if(level==2.0){return vec4(1.0,.82,.35,fruit.a);}
+        if(level==3.0){return vec4(.60,1.0,.67,fruit.a);}
+        if(level==6.0){return vec4(.42,1.0,.96,fruit.a);}
+        return fruit;
+    }
+
+    bool wall=tile.z==-32.0;
+    bool sky=tile.z==-31.0;
+    vec2 inset=min(p,tile.xy-p);
+    float edge=min(inset.x,inset.y);
+    float rim=1.0-smoothstep(.014,.09,edge);
+    float bevel=smoothstep(.0,.18,edge);
+    float shine=1.0-smoothstep(.0,.17,min(p.x,p.y));
+    vec2 cell=fract(p)-vec2(.5);
+    float gap=.5-max(abs(cell.x),abs(cell.y));
+    float line=1.0-smoothstep(.0,.061,gap);
+    float pool=1.0-smoothstep(.0,.53,falloff);
+    vec3 rgb=vec3(.0);
+
+    if(level==0.0){
+        // Dark Ages. Cherry light grazing black glass.
+        if(wall){
+            rgb=mix(vec3(.47,.018,.075),vec3(.94,.09,.135),bevel);
+            rgb+=vec3(1.0,.46,.21)*(.54*rim+.43*shine);
+        }else if(sky){
+            rgb=vec3(.014,.003,.014)+vec3(.097,.006,.021)*pool;
+        }else{
+            float embers=exp(-6.0*edge);
+            rgb=vec3(.14,.003,.005)+vec3(.082,.01,.012)*pool;
+            rgb+=vec3(.31,.024,.036)*(.45*line+.14*exp(-9.0*gap)+1.6*embers);
+        }
+    }else if(level==1.0){
+        // Blue LED. Recessed diodes beneath smoked teal glass.
+        vec2 diode=fract(p*3.0)-vec2(.5);
+        float bulb=1.0-smoothstep(.08,.49,length(diode));
+        if(wall){
+            rgb=vec3(.0,.38,.44)+vec3(.07,.54,.51)*bulb;
+            rgb+=vec3(.29,.74,.78)*(.55*rim+.32*shine);
+        }else if(sky){
+            rgb=vec3(.005,.023,.046)+vec3(.0,.067,.084)*pool;
+        }else{
+            rgb=vec3(.007,.071,.095)+vec3(.0,.106,.122)*(bulb+.64*pool);
+            rgb+=vec3(.0,.093,.1)*exp(-2.0*edge);
+        }
+    }else if(level==2.0){
+        // Amber Monitor. Warm phosphor and a broad curved reflection.
+        float glass=1.0-smoothstep(.08,.28,abs(uv.x+.36*uv.y+.29*v.y*v.y-.31));
+        if(wall){
+            rgb=vec3(1.0,.60,.11)*(.68+.32*bevel)+vec3(.41,.32,.29)*(rim+shine);
+        }else if(sky){
+            rgb=vec3(.048,.024,.019)+vec3(.118,.054,.012)*pool;
+        }else{
+            rgb=vec3(.184,.087,.027)+vec3(.121,.072,.009)*pool;
+            rgb+=vec3(.08,.053,.026)*(glass+.21*line);
+            rgb+=vec3(.24,.133,.036)*exp(-3.3*edge);
+        }
+    }else if(level==3.0){
+        // Rattle Zone. Thin wire rails with intersections on the ground plane.
+        if(wall){
+            float wire=1.0-smoothstep(.014,.075,abs(edge-.082));
+            rgb=vec3(.009,.14,.058)+vec3(.18,.51,.23)*exp(-6.0*edge);
+            rgb+=vec3(.53,.91,.55)*wire;
+        }else if(sky){
+            rgb=vec3(.003,.012,.009)+vec3(.0,.036,.019)*pool;
+        }else{
+            float node=smoothstep(.397,.50,min(abs(cell.x),abs(cell.y)));
+            rgb=vec3(.008,.056,.031)+vec3(.015,.073,.035)*pool;
+            rgb+=vec3(.045,.17,.077)*(.32*line+.74*node+exp(-3.0*edge));
+        }
+    }else if(lcd){
+        // 6110 Classic. Ink on a reflective olive LCD with a recessed bezel.
+        if(wall){
+            vec2 ink=abs(fract(p*4.0)-vec2(.5));
+            float dotMask=1.0-smoothstep(.32,.50,max(ink.x,ink.y));
+            rgb=mix(vec3(.285,.361,.164),vec3(.086,.127,.064),dotMask);
+        }else if(sky){
+            rgb=vec3(.165,.209,.123)+vec3(.178,.197,.083)*pool;
+        }else{
+            rgb=vec3(.622,.711,.442)+vec3(.11,.105,.057)*(pool-v.y*.52);
+            rgb-=vec3(.137,.154,.085)*(exp(-2.7*min(p.x,p.y))+.11*line);
+        }
+    }else if(level==5.0){
+        // Gameboy. Sloping candy stripes wrap at whole cell boundaries.
+        if(wall){
+            float stripe=smoothstep(-.27,.27,cos(6.283185*(p.x+p.y)));
+            rgb=mix(vec3(1.0,.274,.25),vec3(1.0,.979,.895),stripe);
+            rgb=rgb*(.76+.24*bevel)+vec3(.28)*shine;
+        }else if(sky){
+            rgb=vec3(.087,.253,.317)+vec3(.118,.265,.266)*pool;
+        }else{
+            rgb=vec3(.555,.804,.798)+vec3(.141,.107,.092)*(pool-.49*v.y);
+            rgb-=vec3(.151,.124,.091)*(exp(-2.5*edge)+.14*line);
+        }
+    }else{
+        // StarDust. A single crescent on the board, fainter stars beyond it.
+        if(wall){
+            rgb=mix(vec3(.319,.226,.663),vec3(.664,.589,.987),bevel);
+            rgb+=vec3(.48,.55,.88)*(.74*rim+.55*shine);
+        }else{
+            vec2 field=p*.78;
+            vec2 id=floor(field);
+            vec3 seed=fract(vec3(id.x,id.y,id.x)*vec3(.1031,.1030,.0973));
+            seed+=vec3(dot(seed,seed.yzx+vec3(33.33)));
+            vec3 rnd=fract((seed.xxy+seed.yzz)*seed.zyx);
+            vec2 star=fract(field)-(.16+.68*rnd.xy);
+            float rays=exp(-33.0*length(star))+.14*exp(-13.0*length(star));
+            float spark=rays*smoothstep(.52,.99,rnd.z)*(.77+.23*sin(t*2.1+id.x+id.y));
+            if(sky){
+                rgb=vec3(.039,.044,.135)+vec3(.117,.061,.176)*(uv.y+.47*pool);
+                rgb+=vec3(.53,.64,1.0)*spark;
+            }else{
+                rgb=mix(vec3(.132,.122,.301),vec3(.368,.295,.616),uv.y);
+                rgb+=vec3(.095,.053,.15)*pool+vec3(.74,.85,1.0)*spark;
+                vec2 moon=(uv-vec2(.79,.214))*tile.xy/max(.1,min(tile.x,tile.y)*.116);
+                float disc=length(moon);
+                float cut=length(moon-vec2(.39,-.19));
+                float crescent=(1.0-smoothstep(.96,1.03,disc))*smoothstep(1.05,1.13,cut);
+                rgb+=vec3(.085,.089,.15)*exp(-.81*disc*disc);
+                rgb=mix(rgb,vec3(.893,.845,1.0),.65*crescent);
+            }
+        }
+    }
+    return vec4(clamp(rgb,vec3(0.0),vec3(1.0)),1.0);
+}
+
+vec2 course(float key){
+    if(key==1.0){return vec2(0.0,-1.0);}
+    if(key==2.0){return vec2(1.0,0.0);}
+    if(key==3.0){return vec2(0.0,1.0);}
+    return vec2(-1.0,0.0);
+}
+// Visible surface of a swept circular tube, viewed along +Z. The light stays
+// in world space when the animal turns. The two hosts use straight alpha.
+vec3 snakeLight(vec3 paint,vec3 normal,float rough){
+    vec3 light=vec3(-.485,-.63,.607);
+    vec3 halfLight=vec3(-.27,-.351,.897);
+    float diffuse=max(0.0,dot(normal,light));
+    float spec=max(0.0,dot(normal,halfLight));
+    float rim=1.0-normal.z;
+    vec3 shade=vec3(.30,.35,.42)+vec3(.89,.82,.74)*diffuse;
+    vec3 reflected=vec3(.065,.095,.14)*rim*rim;
+    return paint*shade*(1.0-.5*rim*rim)+reflected+vec3(.99,.97,.84)*(rough*pow(spec,29.0)+.065*pow(spec,6.0));
+}
+vec3 snakePattern(float id,float s,float v,vec3 base){
+    float t=abs(v);
+    float a=abs(fract(s*.84)-.5)*2.0;
+    vec3 ivory=vec3(1.0,.96,.72);
+    vec3 dark=base*vec3(.28,.44,.48);
+    vec3 gold=vec3(1.0,.69,.18);
+    vec3 paint=base;
+    if(id==0.0){
+        float chevron=abs(fract(s*1.26-.32*t)-.5);
+        paint=mix(base,dark,1.0-smoothstep(.095,.145,chevron));
+        paint=mix(paint,ivory,.78*(1.0-smoothstep(.018,.065,abs(t-.62))));
+    }else if(id==1.0){
+        paint=mix(vec3(.035,.29,.36),base,smoothstep(.30,.36,a));
+        paint=mix(paint,gold,1.0-smoothstep(.055,.11,abs(a-.33)));
+    }else if(id==2.0){
+        float gem=a+t*1.06;
+        paint=mix(vec3(.26,.105,.52),base,smoothstep(.63,.75,gem));
+        paint=mix(paint,vec3(.38,1.0,.98),1.0-smoothstep(.31,.40,gem));
+    }else if(id==3.0){
+        float spot=sin(s*4.85+1.35*v)+.48*cos(s*7.35-v*3.8)-v*v;
+        paint=mix(vec3(1.0,.93,.74),vec3(1.0,.21,.045),smoothstep(-.09,.06,spot));
+    }else if(id==4.0){
+        float bars=abs(fract(s*1.68+.24*t)-.5);
+        paint=mix(base,vec3(.72,.12,.32),(1.0-smoothstep(.085,.17,bars))*smoothstep(.045,.44,t));
+        paint=mix(paint,ivory,.7*(1.0-smoothstep(.065,.15,t)));
+    }else{
+        float ridge=a+t*.94;
+        paint=mix(vec3(.025,.25,.22),base,smoothstep(.67,.81,ridge));
+        paint=mix(paint,gold,1.0-smoothstep(.08,.155,abs(ridge-.74)));
+    }
+    return mix(paint,ivory,.52*smoothstep(.69,.97,t));
+}
+vec4 snakeTube(vec2 axis,float side,float s,float len,float id,vec3 base,bool shade){
+    float tail=len-s;
+    if(s<-.13||tail<0.0){return vec4(0.0);}
+    float taper=1.0-pow(1.0-clamp(tail/1.95,0.0,1.0),1.6);
+    float neck=.84+.16*smoothstep(.37,1.16,s);
+    float r=.358*neck*(.045+.955*taper);
+    if(shade){
+        return vec4(.012,.009,.031,.55*(1.0-smoothstep(r*.55,r+.116,abs(side))));
+    }
+    if(abs(side)>r+.017){return vec4(0.0);}
+    float u=clamp(side/r,-1.0,1.0);
+    float height=sqrt(max(0.0,1.0-u*u));
+    float v=asin(u)*.63662;
+    vec2 lateral=vec2(-axis.y,axis.x);
+    vec3 N=vec3(lateral*u,height);
+    // Shallow overlapping scales follow the circumference, not screen UV.
+    float ring=v*6.0;
+    float row=fract(ring+.5)-.5;
+    float scale=fract(s*7.0+floor(ring+.5)*.5+row*row);
+    float detail=smoothstep(.18,.31,r);
+    N=normalize(N+vec3(axis*(scale-.5)*.125+lateral*row*.08,0.0)*detail);
+    vec3 paint=snakePattern(id,s,v,base);
+    paint*=1.0-.095*detail*smoothstep(.76,1.0,scale);
+    float alpha=1.0-smoothstep(r-.018,r+.017,abs(side));
+    return vec4(snakeLight(paint,N,.19),alpha);
+}
+vec4 snakeLink(vec2 uv,vec4 tile,vec4 tint){
+    float span=length(tile.xy);
+    vec2 axis=tile.xy/span;
+    vec2 side=vec2(-axis.y,axis.x);
+    vec2 p=(uv-.5)*(abs(tile.xy)+1.24);
+    float x=dot(p,axis);
+    float y=dot(p,side);
+    float lo=-span*.5-y*tint.r;
+    float hi=span*.5-y*tint.g;
+    if(x<lo||x>=hi){return vec4(0.0);}
+    float t=(x-lo)/max(hi-lo,.0001);
+    float k=mix(tint.r,tint.g,t);
+    vec2 tangent=normalize(axis+side*k);
+    float id=floor(tile.w/512.0);
+    float s=tile.w-id*512.0+span*(1.0-t);
+    vec3 bytes=floor(tint.b/vec3(65536.0,256.0,1.0));
+    vec3 rgb=(bytes-floor(bytes/256.0)*256.0)/255.0;
+    return snakeTube(tangent,y*sqrt(1.0+k*k),s,tint.a,id,rgb,tile.z==-40.0);
+}
+vec4 snakeHead(vec2 uv,vec4 tile,vec4 tint){
+    vec2 axis=tile.xy;
+    vec2 side=vec2(-axis.y,axis.x);
+    vec2 p=(uv-.5)*1.7;
+    float x=dot(p,axis);
+    float y=dot(p,side);
+    float lateral=abs(y);
+    float signY=sign(y);
+    float reach=tint.a-1.0;
+    float w=.445-.142*smoothstep(-.095,.46,x);
+    // A stretched ellipsoid narrows ahead of the ocular ridge.
+    vec2 q=vec2((x+.035)/.545,y/w);
+    float d=dot(q,q);
+    if(tile.z==-41.0){
+        return vec4(.012,.009,.031,.53*(1.0-smoothstep(.56,1.42,d)));
+    }
+    if(x>.46&&reach>0.0){
+        float fork=max(0.0,x-.455-reach*.157);
+        float strand=abs(lateral-fork*.68);
+        if(x<.48+reach*.292&&strand<.034){
+            return vec4(1.0,.195,.32,1.0-smoothstep(.016,.034,strand));
+        }
+    }
+    // An independent pair of spherical eyes with amber irises and pin highlights.
+    vec2 eye=vec2((x-.104)/.101,(lateral-.306)/.091);
+    float e=dot(eye,eye);
+    if(e<1.0){
+        vec2 pupil=eye-vec2(.085,-.05);
+        float iris=1.0-smoothstep(.76,.9,e);
+        float slit=smoothstep(.31,.51,length(pupil*vec2(1.38,.76)));
+        vec3 pigment=mix(vec3(.021,.015,.028),vec3(1.0,.68,.14),iris*slit);
+        vec3 E=vec3(axis*eye.x+side*(signY*eye.y),sqrt(1.0-e));
+        float glintEye=1.0-smoothstep(.14,.32,length(E.xy+vec2(.3,.39)));
+        return vec4(snakeLight(pigment,E,.48)+vec3(glintEye),1.0);
+    }
+    if(d>1.05){return vec4(0.0);}
+    float z=sqrt(max(0.0,1.0-d));
+    float slope=-1.56*max(0.0,x+.095)*max(0.0,.46-x)/.171;
+    vec3 N=normalize(vec3(axis*(q.x*.76-q.y*q.y*slope)+side*(q.y*.4/w),z));
+    vec3 base=tint.rgb;
+    if(tile.w==3.0){base=vec3(1.0,.94,.79);}
+    vec3 paint=mix(snakePattern(tile.w,-x+.15,lateral*1.64,tint.rgb),base,smoothstep(-.49,-.17,x));
+    float temple=abs(lateral-.315-.105*x);
+    paint=mix(paint,base*vec3(.24,.32,.36),(1.0-smoothstep(.041,.078,temple))*(1.0-smoothstep(.1,.28,x)));
+    float crown=abs(x+.21-lateral*.87);
+    paint=mix(paint,base*.51,.8*(1.0-smoothstep(.02,.06,crown))*(1.0-smoothstep(.11,.23,lateral)));
+    float nose=length(vec2((x-.362)*.8,lateral-.119));
+    paint=mix(paint,vec3(.055,.034,.047),1.0-smoothstep(.022,.044,nose));
+    return vec4(snakeLight(paint,N,.21),(1.0-smoothstep(.94,1.05,d))*smoothstep(-.57,-.28,x));
+}
+
+vec4 track(vec2 uv,vec4 tile,vec4 tint){
+    vec2 incoming=course(tile.x);
+    vec2 outgoing=course(tile.y);
+    vec2 p=uv-.5;
+    float style=floor(tile.w/512.0);
+    float along=dot(p,incoming);
+    float across=dot(p,vec2(-incoming.y,incoming.x));
+    float turn=incoming.x*outgoing.y-incoming.y*outgoing.x;
+    if(tile.z==-24.0||tile.z==-27.0){
+        // Rotate the 32px straight or elbow mask into the local incoming basis.
+        float stepIndex=tile.w-style*512.0-1.0;
+        float front=dot(p,outgoing);
+        float side=across;
+        float offset=0.0;
+        if(abs(turn)>.5){offset=32.0;side=front;}
+        vec2 at=vec2(896.0+offset,288.0)+floor((vec2(side,along)+.5)*32.0);
+        float mask=texelFetch(atlas,ivec2(at),0).a;
+        // At an elbow the tail leaves along the outgoing axis. Cutting
+        // against the incoming axis leaves a frozen strip until the next cell.
+        float trailing=along<-.375?along:front;
+        if(front>stepIndex+.375||trailing<stepIndex-tint.a-.375){mask=0.0;}
+        if(tile.z==-27.0){return vec4(.016,.012,.052,.53*mask);}
+        return vec4(tint.rgb,mask);
+    }
+    if(abs(turn)>.5){
+        // Quarter-circle centered at the inside corner. At either edge
+        // the tangent and the longitudinal texture phase match the next cell.
+        vec2 radial=p+(incoming-outgoing)*.5;
+        across=turn*(.5-length(radial));
+        along=atan(max(.00001,dot(radial,incoming)),max(.00001,-dot(radial,outgoing)))*.63661977-.5;
+    }
+    float distanceToHead=tile.w-style*512.0-1.0-along;
+    if(tile.z==-36.0||tile.z==-39.0){
+        vec2 tangent=incoming;
+        if(abs(turn)>.5){
+            vec2 normalArc=normalize(p+(incoming-outgoing)*.5);
+            tangent=turn*vec2(-normalArc.y,normalArc.x);
+        }
+        return snakeTube(tangent,across,distanceToHead,tint.a+.5,style,tint.rgb,tile.z==-39.0);
+    }
+    if(distanceToHead<0.0||distanceToHead>tint.a-.12||abs(across)>=.5){return vec4(0.0);}
+    float phase=fract((.5-distanceToHead)*.5)*2.0;
+    float variant=step(1.0,phase);
+    float row=8.0+across*15.0;
+    vec2 coord=vec2(512.0+64.0*style+48.0*variant+floor(fract(phase)*16.0),448.0+clamp(floor(row),0.0,15.0));
+    return texelFetch(atlas,ivec2(coord),0);
+}
+vec4 arenaBlock(vec2 pos,vec4 tile,vec4 tint){
+    vec2 basis=vec2(dot(pos,tile.xy),dot(pos,vec2(-tile.y,tile.x)));
+    float edge=max(abs(basis.x),abs(basis.y));
+    return vec4(tint.rgb,1.0-step(.56,edge));
+}
+vec2 rippleOffset(vec2 p,float amount){
+    float radius=length(p);
+    return p*(max(amount,-radius)/max(.00001,radius));
+}
+void main(){
+    pixel=color;
+    vec2 pos=uv*2.0-1.0;
+    float d=dot(pos,pos);
+    if(tile.z==-28.0){
+        // Sample the previous color buffer in units of a 32px reference cell.
+        vec2 cell=pixel.xy;
+        vec2 delta=(uv-tile.xy)/cell;
+        float shift=sin(20.0*tile.w)*floor(15.0*pixel.b)/32.0;
+        // Interpolate displaced UVs between cell vertices on the two
+        // triangles. This keeps the impact center from collapsing to a point.
+        vec2 origin=floor(delta+.5)-.5;
+        vec2 f=delta-origin;
+        vec2 lo=rippleOffset(origin,shift);
+        vec2 hi=rippleOffset(origin+1.0,shift);
+        vec2 sideX=rippleOffset(origin+vec2(1.0,0.0),shift);
+        vec2 sideY=rippleOffset(origin+vec2(0.0,1.0),shift);
+        vec2 source=uv+cell*(lo*(1.0-max(f.x,f.y))+hi*min(f.x,f.y)
+            +sideX*max(f.x-f.y,0.0)+sideY*max(f.y-f.x,0.0));
+        vec2 size=vec2(textureSize(atlas,0));
+        vec2 coord=clamp(vec2(source.x,1.0-source.y)*size,vec2(0.0),size-1.0);
+        pixel=vec4(texelFetch(atlas,ivec2(coord),0).rgb,1.0);
+    } else if(tile.z==-25.0){
+        pixel.a*=smoothstep(.799,.81,length(pos))*(1.0-smoothstep(.99,1.0,length(pos)));
+    } else if(tile.z==-35.0){
+        // Rotate the source ring's angular opacity but keep its edges concentric.
+        float radius=length(pos);
+        vec2 axis=vec2(cos(tile.w),sin(tile.w));
+        vec2 local=vec2(dot(pos,axis),dot(pos,vec2(-axis.y,axis.x)));
+        vec2 at=tile.xy+32.0+local*(27.0/max(radius,.001));
+        float opacity=texelFetch(atlas,ivec2(at),0).a;
+        pixel.a*=opacity*smoothstep(.688,.722,radius)*(1.0-smoothstep(.97,1.0,radius));
+    } else if(tile.z==-29.0){
+        vec2 axis=vec2(cos(tile.w),sin(tile.w));
+        vec2 local=vec2(dot(pos,axis),dot(pos,vec2(-axis.y,axis.x)));
+        pixel.a*=1.0-step(.6667,max(abs(local.x),abs(local.y)));
+    } else if(tile.z>0.0){
+        vec2 p=tile.xy+clamp(floor(uv*tile.zw),vec2(0),tile.zw-1.0);
+        vec4 sampleUI=texelFetch(atlas,ivec2(p),0);
+        // The 3D menu strip stores highlights and bevels in its cyan artwork.
+        if(tile.y==488.0&&tile.x>=512.0)
+            sampleUI.rgb=vec3(max(sampleUI.r,max(sampleUI.g,sampleUI.b)));
+        pixel*=sampleUI;
+    } else if(tile.z==-2.0){
+        float f=max(0.0,1.0-d);
+        pixel.a*=f*f*f;
+    } else if(tile.z==-3.0){
+        pixel.a*=1.0-smoothstep(.84,1.0,d);
+        pixel.rgb*=1.0-.18*pos.y;
+    } else if(tile.z==-4.0||(tile.z<=-6.0&&tile.z>=-9.0)){
+        vec2 cell=uv*tile.xy;
+        vec2 g=abs(fract(cell)-.5);
+        float line=smoothstep(.443,.49,max(g.x,g.y));
+        pixel.rgb*=.57+.036*mod(floor(cell.x)+floor(cell.y),2.0)+line*.16;
+        float phase=cell.x*.54+cell.y*.78+tile.w;
+        vec3 tint=vec3(0.0);
+        // Three background tones, with a distinct raster for each display.
+        float horizon=1.0-abs(uv.y*2.0-1.0);
+        tint=vec3(.008,.026,.045)*horizon+vec3(.038,.006,.022)*uv.y;
+        if(tile.z==-4.0&&tile.w>=8192.0){
+            float sweep=fract(cell.y*.05-tile.w*.15);
+            tint+=vec3(.14,.06,.16)*smoothstep(.88,1.0,sweep);
+        }else if(tile.z==-4.0&&tile.w>=4096.0){
+            vec2 lcd=abs(fract(2.0*cell)-.5);
+            tint+=vec3(.02,.085,.066)*(1.0-smoothstep(.36,.48,max(lcd.x,lcd.y)));
+        }else if(tile.z==-6.0){
+            float pulse=.5+.5*sin(phase*2.0);
+            float trace=step(.46,max(g.x,g.y))*step(.65,sin(phase-tile.w));
+            tint+=vec3(.05,.19,.28)*(1.0-smoothstep(.04,.23,length(g)))*pulse;
+            tint+=vec3(.03,.48,.61)*(.22*trace+step(.423,min(g.x,g.y))*.63)*pulse;
+        }else if(tile.z==-7.0){
+            float ripple=sin(cell.x*1.35+tile.w)+sin(cell.y*4.6+.55*sin(phase)+tile.w);
+            tint+=vec3(.09,.27,.26)*smoothstep(1.55,2.0,ripple)*.58;
+        }else if(tile.z==-8.0){
+            float frost=1.0-smoothstep(.0,.045,abs(g.x+g.y-.5));
+            tint+=vec3(.29,.5,.72)*frost*(.12+.08*sin(phase));
+        }else if(tile.z==-9.0){
+            float star=step(.62,sin(dot(floor(cell),vec2(13.7,71.2))));
+            tint+=vec3(.8,.61,1.0)*star*step(max(g.x,g.y),.064)*(.34+.2*sin(phase));
+        }
+        pixel.rgb+=.52*tint;
+    } else if(tile.z==-5.0){
+        float radius=length(pos*vec2(tile.x,1));
+        pixel.a*=1.0-smoothstep(0.0,.22,abs(radius-tile.y*1.35));
+    } else if(tile.z<=-10.0 && tile.z>=-13.0){
+        // Square local pixels keep the thin rims aligned with the sprites.
+        vec2 p=floor(pos*tile.x)+.5;
+        float r=length(p);
+        float t=tile.w;
+        float edge=abs(tile.y)-sign(tile.y)*p.y;
+        float light=0.0;
+        float alpha=0.0;
+        if(tile.z==-10.0){
+            // Three outward crests, each slower and dimmer as it spreads.
+            float front=.94*t*(2.0-t);
+            float lag=.13*(1.0-.5*t);
+            float dist=r-front*tile.x;
+            float crest=band(dist,1.6);
+            float echo=band(dist+lag*tile.x,1.3);
+            float tail=band(dist+2.0*lag*tile.x,1.2);
+            light=.65*crest+.28*echo;
+            alpha=(1.0-t)*(.65*crest+.38*echo+.2*tail+.19*band(dist,5.0));
+        }else if(tile.z==-11.0){
+            // Paired highlights wind counterclockwise toward the head.
+            float dist=r-tile.x*(.89-.68*t);
+            float arc=glint(p,t);
+            light=arc;
+            alpha=(.42+.54*arc)*band(dist,1.7)+.35*band(dist-3.0,1.1);
+            alpha*=1.0-smoothstep(.86,1.0,t);
+        }else if(tile.z==-12.0){
+            float radius=tile.x-3.0;
+            float pull=fract(r/max(radius,1.0)*2.0+t);
+            float gate=smoothstep(.2,.55,r/radius)*(1.0-smoothstep(.8,1.0,r/radius));
+            float poles=abs(p.x)/r;
+            alpha=.26*band(r-radius,1.2)+gate*(.12+.46*poles*poles)*band(pull-.5,.11);
+        }else{
+            float dist=r-(tile.x-3.0);
+            light=glint(p,t);
+            alpha=(.68+.3*light)*band(dist,1.55)+.22*band(dist+1.5,1.6);
+        }
+        pixel=vec4(mix(pixel.rgb,vec3(1.0),light),pixel.a*alpha*smoothstep(0.0,4.0,edge));
+    } else if(tile.z==-14.0){
+        // Signed endpoint delta supports all directions, including vertical.
+        vec2 p=pos*(abs(tile.xy)*.5+6.0);
+        float span=max(length(tile.xy),.001);
+        vec2 axis=tile.xy/span;
+        float along=dot(p,axis);
+        float side=dot(p,vec2(-axis.y,axis.x));
+        float taper=clamp((.5*span-abs(along))*.2,0.0,1.0);
+        float bend=zig(along*.055+tile.w)*2.2+zig(along*.14-tile.w);
+        float dist=length(vec2(max(0.0,abs(along)-span*.5),side-taper*bend));
+        float core=band(dist,1.25);
+        pixel=vec4(mix(pixel.rgb,vec3(1.0),core),pixel.a*(.66*core+.34*band(dist,3.0)));
+    } else if(tile.z==-36.0||tile.z==-39.0){
+        pixel=track(uv,tile,color);
+    } else if(tile.z==-37.0||tile.z==-41.0){
+        pixel=snakeHead(uv,tile,color);
+    } else if(tile.z==-38.0||tile.z==-40.0){
+        pixel=snakeLink(uv,tile,color);
+    } else if(tile.z<=-30.0){
+        pixel=rewindScene(uv,tile,color);
+    } else if(tile.z==-26.0){
+        pixel=arenaBlock(pos,tile,color);
+    } else if(tile.z==-20.0||tile.z==-22.0||tile.z==-23.0||tile.z==-24.0||tile.z==-27.0){
+        if(tile.z==-23.0||tile.z==-24.0||tile.z==-27.0){
+            pixel=track(uv,tile,color);
+        }else if(tile.z==-22.0){
+            vec2 size=vec2(52.0,24.0);
+            vec2 coord=tile.xy+min(floor(uv*size),size-1.0);
+            pixel=texelFetch(atlas,ivec2(coord),0);
+        }else{
+            // Rotate the local basis continuously and fetch the nearest texel.
+            vec2 p=(uv-.5)*20.0;
+            vec2 side=vec2(-tile.y,tile.x);
+            vec2 q=floor(vec2(dot(p,tile.xy),dot(p,side))+8.0);
+            ivec2 at=ivec2(vec2(512.0+16.0*tile.w,448.0)+clamp(q,vec2(0.0),vec2(15.0)));
+            pixel=texelFetch(atlas,at,0);
+            if(min(q.x,q.y)<0.0||max(q.x,q.y)>15.0){pixel.a=0.0;}
+        }
+        // Only Pocket and bots take their ramp from the active palette.
+        if((tile.z==-23.0&&tile.w<512.0)||((tile.z==-20.0||tile.z==-22.0)&&tile.w<4.0)){
+            float key=floor(pixel.r*255.0+.5);
+            if(key==155.0){pixel=vec4(color.rgb,pixel.a);}
+            if(key==45.0){pixel=vec4(color.rgb*vec3(.51,.76,.86),pixel.a);}
+            if(key==22.0){pixel=vec4(color.rgb*vec3(.32,.47,.68),pixel.a);}
+        }
+    }
+}

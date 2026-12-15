@@ -1,0 +1,62 @@
+cmake_minimum_required(VERSION 3.22)
+project(PocketSnake LANGUAGES C CXX)
+
+set(work "${CMAKE_CURRENT_SOURCE_DIR}/../.work")
+set(POCKET_MAIN "${CMAKE_CURRENT_SOURCE_DIR}/main.cpp" CACHE FILEPATH "SDL_main source")
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# SDLActivity loads SDL2 followed by main. Windows embeds SDL and the CRT.
+set(SDL_AUDIO ON CACHE BOOL "" FORCE)
+set(SDL_TEST OFF CACHE BOOL "" FORCE)
+set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+if(ANDROID)
+    set(SDL_SHARED ON CACHE BOOL "" FORCE)
+    set(SDL_STATIC OFF CACHE BOOL "" FORCE)
+    set(SDL2_DISABLE_SDL2MAIN ON CACHE BOOL "" FORCE)
+elseif(WIN32)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    set(SDL_FORCE_STATIC_VCRT ON CACHE BOOL "" FORCE)
+    set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+    set(SDL_STATIC ON CACHE BOOL "" FORCE)
+else()
+    message(FATAL_ERROR "Supported native targets are Windows and Android")
+endif()
+add_subdirectory("${work}/SDL-release-2.32.10" sdl EXCLUDE_FROM_ALL)
+
+# Build just the interpreter, without the command-line frontend or WASI.
+set(m3 "${work}/wasm3-0.5.0/source")
+add_library(wasm3 STATIC
+    "${m3}/m3_bind.c" "${m3}/m3_code.c" "${m3}/m3_compile.c"
+    "${m3}/m3_core.c" "${m3}/m3_emit.c" "${m3}/m3_env.c"
+    "${m3}/m3_exec.c" "${m3}/m3_function.c" "${m3}/m3_info.c"
+    "${m3}/m3_module.c" "${m3}/m3_parse.c")
+target_include_directories(wasm3 PUBLIC "${m3}")
+set_target_properties(wasm3 PROPERTIES C_STANDARD 11 POSITION_INDEPENDENT_CODE ON)
+
+add_library(wgpu SHARED IMPORTED)
+if(ANDROID)
+    set(gpu "${work}/wgpu-android-aarch64")
+    set_target_properties(wgpu PROPERTIES IMPORTED_LOCATION "${gpu}/lib/libwgpu_native.so" IMPORTED_NO_SONAME TRUE)
+    install(FILES "${gpu}/lib/libwgpu_native.so" DESTINATION lib/arm64-v8a)
+else()
+    set(gpu "${work}/wgpu-windows-x86_64-msvc")
+    set_target_properties(wgpu PROPERTIES IMPORTED_LOCATION "${gpu}/lib/wgpu_native.dll" IMPORTED_IMPLIB "${gpu}/lib/wgpu_native.dll.lib")
+    install(FILES "${gpu}/lib/wgpu_native.dll" DESTINATION .)
+endif()
+set_target_properties(wgpu PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${gpu}/include")
+
+if(ANDROID)
+    add_library(main SHARED "${POCKET_MAIN}" audio_mixer.cpp gpu.cpp)
+    target_include_directories(main PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(main PRIVATE wasm3 wgpu SDL2::SDL2 GLESv3 android log m)
+    install(TARGETS main SDL2 LIBRARY DESTINATION lib/arm64-v8a)
+else()
+    add_executable(PocketSnake WIN32 "${POCKET_MAIN}" audio_mixer.cpp gpu.cpp pocket.rc)
+    target_include_directories(PocketSnake PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(PocketSnake PRIVATE NOMINMAX)
+    target_compile_options(PocketSnake PRIVATE /utf-8)
+    target_link_libraries(PocketSnake PRIVATE wasm3 wgpu SDL2::SDL2main SDL2::SDL2-static opengl32)
+    install(TARGETS PocketSnake RUNTIME DESTINATION .)
+endif()

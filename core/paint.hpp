@@ -1,0 +1,799 @@
+// One instanced quad stream for WebGPU, WebGL 2, desktop GL and GLES 3.
+struct Quad {float x,y,w,h,u,v,sw,sh,r,g,b,a;} quads[4096];
+struct Hit {float x,y,w,h;int action;}hits[48];
+int count,nHits;
+Screen paintedScreen;
+int paintedMode;
+API(buffer) int buffer(){return (int)quads;}
+constexpr int gold=0xffda61;
+int white,ink,lavender,accent,panel,edgeColor,buttonShadow,theme,uiMap;
+void selectPalette(){
+    bool preview=screen==Shop&&category==Themes;
+    theme=preview&&!save.threeD?choice:save.theme;
+    if(save.threeD){
+        uiMap=themeMap(preview?choice:theme3D());
+        const auto &p=palettes[uiMap];
+        white=p.pale;ink=p.deep;lavender=p.muted;accent=p.accent;
+        panel=p.panel;edgeColor=p.edge;buttonShadow=p.selected;
+    }else{
+        const auto &t=themes[theme];
+        white=0xfffae9;ink=0x110f2b;lavender=0xc2c5ff;accent=t.accent;
+        panel=t.panel;edgeColor=t.edge;buttonShadow=t.shadow;
+    }
+}
+// Orthographic camera pitched toward the near edge of the playfield.
+// Project world geometry only. Implicit solids and sprite billboards keep
+// their screen-space aspect ratio, with their centers on the same plane.
+// Rewind uses the square display of the handheld. Only Arena tilts.
+float pitchCos=1;
+bool projecting;
+float screenY(float y){return CY+(y-CY)*pitchCos;}
+void quad(float x,float y,float w,float h,float u,float v,float sw,float sh,int c,float a=1){
+    if(projecting){
+        if(sw>0||sw==-33)y=screenY(y+h*.5f)-h*.5f;
+        else{y=screenY(y);h*=pitchCos;}
+    }
+    x=view.x+x*view.sx;y=view.y+y*view.sy;w*=view.sx;h*=view.sy;
+    if(count>=4096||x+w<0||y+h<0||x>1||y>1||a<=0)return;
+    quads[count++]={x,y,w,h,u,v,sw,sh,((c>>16)&255)/255.f,((c>>8)&255)/255.f,(c&255)/255.f,a};
+}
+void rect(float x,float y,float w,float h,int c,float a=1){quad(x,y,w,h,0,0,-1,0,c,a);}
+void shade(int c,float a){
+    Vec p=view.local(0,0);
+    rect(p.x,p.y,1/view.sx,1/view.sy,c,a);
+}
+void glow(float x,float y,float r,int c,float a){quad(x-r,y-r,2*r,2*r,0,0,-2,0,c,a);}
+void ball(float x,float y,float r,int c){quad(x-r,y-r,2*r,2*r,0,0,-3,0,c);}
+void cut(float x,float y,float w,float h,int c){
+    rect(x+2,y,w-4,h,c);rect(x,y+2,w,h-4,c);
+}
+void icon(int i,float x,float y,float size=15,int color=0xffffff,float alpha=1){
+    quad(x-size*.5f,y-size*.5f,size,size,i<32?512+i*16:576+(i-32)*16,i<32?392:416,16,16,color,alpha);
+}
+float wave(int t,int period){
+    float k=(t%period)*2.f/period;
+    return 1-absf(1-k);
+}
+int length(const char*s){int i=0;while(s[i])i++;return i;}
+void text(const char*s,float x,float y,float z=1,int c=white,bool shadow=true,float opacity=1){
+    const char alphabet[]="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:.-/!?+<> ";
+    x-=(length(s)*6-1)*z/2;y-=3.5f*z;
+    for(;*s;s++,x+=z*6){
+        if(*s==' ')continue;
+        int i=0;while(alphabet[i]&&alphabet[i]!=*s)i++;
+        if(shadow)quad(x,y+z,5*z,7*z,512+i*6,376,5,7,ink,.85f*opacity);
+        quad(x,y,5*z,7*z,512+i*6,376,5,7,c,opacity);
+    }
+}
+void number(int n,float x,float y,float z=1,int c=white,float maxWidth=60,float opacity=1){
+    char a[16];int i=15;a[i]=0;
+    do{a[--i]=char('0'+n%10);n/=10;}while(n>0);
+    text(a+i,x,y,min(z,maxWidth/((15-i)*6-1)),c,c!=ink,opacity);
+}
+void hit(float x,float y,float w,float h,int a){hits[nHits++]={x,y,w,h,a};}
+void frameBox(float x,float y,float w,float h,int bg,int rim){
+    cut(x-2,y-2,w+4,h+6,ink);cut(x,y,w,h+2,rim);cut(x+1,y+1,w-2,h-1,bg);
+}
+void button(int a,int x,int y,int w,int h,const char*label,bool primary=false,int sym=-1,float z=1.4f){
+    int left=x-w/2,top=y-h/2;
+    hit(x,y,w+3,h+4,a);
+    frameBox(left,top,w,h,primary?accent:panel,primary?buttonShadow:edgeColor);
+    rect(left+3,top+1,w-6,1,white,primary?.75f:.22f);
+    if(sym>=0)icon(sym,x-(label?length(label)*z*3+4:0),y+1,15,primary?ink:0xffffff);
+    if(label)text(label,x+(sym>=0?9:0),y,z,primary?ink:white,!primary);
+}
+void currency(float x,float y,float size){
+    if(save.threeD)quad(x-size*.75f,y-size*.5625f,size*1.5f,size*1.125f,512,488,32,24,accent);
+    else icon(themes[theme].food,x,y,size);
+}
+#include "popup.hpp"
+void wallet(){
+    frameBox(10,10,54,18,panel,edgeColor);
+    currency(21,19,14);number(save.coins,45,19,save.coins>999?1:1.3f,gold,32);
+}
+void landscape(){
+    int tile=themes[theme].tile,u=tile%2*512,v=tile/2*256;
+    Vec origin=view.local(0,0);
+    float h=max(1/view.sy,.5f/view.sx),w=h*2;
+    quad(origin.x+(1/view.sx-w)/2,origin.y+(1/view.sy-h)/2,w,h,u,v,512,256,0xffffff);
+    for(int i=0;i<44;i++){
+        int x=(37+i*157)%W,y=(53+i*113)%H;
+        float f=wave(timeMs+i*429,1900+i*61);
+        if(theme==3){
+            y=(y+timeMs/(10+i%6))%H;
+            rect(x,y,1,3+i%6,i%2?accent:edgeColor,.19f+.29f*f);
+        }else if(theme==4||theme==5){
+            y=(y+timeMs/(31+i%21))%H;
+            x+=int(18*f)-9;
+            if(theme==4){
+                rect(x,y,3,1,0xffcedc,.85f);
+                rect(x+(f>.5f?1:0),y+1,2,1,0xff90a6);
+            }else ball(x,y,.6f+f*.65f,white);
+        }else if(theme==6&&i%9==0){
+            x=(x+timeMs/12)%W;
+            for(int j=0;j<12;j++)rect(x-j,y/2+x/4-j/4,1,1,white,(12-j)*.068f);
+        }else if(y<H*.45f){
+            if(f>.67f)icon(15,x,y,4+f*3,white,f);
+        }else if(y>H*.67f){
+            y-=int(f*10);glow(x,y,7,accent,f*.55f);rect(x,y,1,1,white,f);
+        }
+    }
+}
+void pixelSegment(float,float,float,Vec,int,int,int);
+#include "player_ui.hpp"
+void home(){
+    users::badge();
+    wallet();button(OpenOptions,W-46,19,21,19,nullptr,false,35);
+    button(Guide,W-19,19,21,19,nullptr,false,6);
+    int y=CY-(CY<151?67:72);
+    float z=min(CY<151?.61f:.74f,(W-18)/256.f);
+    int bob=int(wave(timeMs,2000)*3);
+    quad(CX-114*z,y-52*z+bob,228*z,106*z,512,256,228,106,0xffffff);
+    quad(CX+87*z,y-56*z+bob,39*z,42*z,512,416,27,29,0xffffff);
+    if(timeMs%2900<680){
+        rect(CX+80*z,y-30*z+bob,14*z,2,0xff6687);
+        rect(CX+78*z,y-32*z+bob,3,1,0xff6687);rect(CX+78*z,y-28*z+bob,3,1,0xff6687);
+    }
+    currency(CX-101*z,y-29*z-bob,24*z);
+    for(int i=0;i<4;i++)icon(15,CX+(i%2?113:-113)*z,y+(i<2?30:-46)*z,7+wave(timeMs+500*i,1200)*6,gold);
+    int my=CY-13;
+    frameBox(CX-71,my-12,142,24,0x19183a,edgeColor);
+    icon(save.mode?9:8,CX-32,my+2,15,accent);
+    if(!save.mode&&challenge().active){
+        text("REWIND",CX+9,my-5,1.18f);
+        text(challenges[challenge().active].name,CX+9,my+5,.92f,accent);
+    }else text(save.mode?"ARENA 100":"REWIND",CX+9,my,save.mode?1.22f:1.55f);
+    text("<",CX-60,my,1.45f,accent);text(">",CX+60,my,1.45f,accent);
+    hit(CX,my,146,28,Mode);
+    if(save.mode){
+        for(int i=0;i<3;i++)
+            button(Easy+i,CX+(i-1)*54,CY+15,49,18,arena::levels[i],save.difficulty==i,-1,1.05f);
+    }else{
+        button(Classic,CX-37,CY+15,68,18,"CLASSIC",!save.smooth,-1,1.13f);
+        button(Smooth,CX+37,CY+15,68,18,"SMOOTH",save.smooth,-1,1.13f);
+    }
+    int py=CY+50;
+    button(Start,CX,py,142,30,"PLAY",true,-1,2.35f);
+    for(int i=0;i<9;i++)rect(CX-42+i,py-8+i,1,17-i*2,ink);
+    button(Store,CX,py+34,142,22,"SHOP",false,7,1.55f);
+    button(Goals,83,19,21,19,nullptr,false,3);
+    {
+        cut(CX-46,py+51,92,17,ink);
+        icon(3,CX-35,py+59,13);text("BEST",CX-11,py+59,1.1f,gold);
+        number(save.record[save.mode],CX+22,py+59,1.15f,white,36);
+        hit(CX,py+59,92,19,Goals);
+    }
+}
+void missions(){
+    using namespace quests;
+    wallet();
+    int x=CX,y=CY;
+    frameBox(x-102,y-100,204,219,panel,edgeColor);
+    icon(3,x-49,y-86,14);text("QUESTS",x,y-86,1.85f,gold);
+    cut(x-94,y-74,188,28,ink);
+    text("PTS / FOOD",x-54,y-66,1,lavender);
+    number(save.mode?foodValue():foodValue()+strength(Double)-1,x-54,y-54,1.35f,accent,65);
+    int next=nextMap();
+    if(next<0)text("BONUS QUESTS",x+34,y-65,1.08f,white);
+    else{
+        text("NEXT",x+1,y-65,1,lavender);
+        text(mapName(next),x+52,y-65,1,white);
+    }
+    for(int i=0;i<mapCount;i++){
+        int left=x+1+10*i;
+        bool open=save.maps&(1<<i);
+        rect(left,y-56,8,5,open?accent:panel);
+        if(i==next)rect(left,y-51,8,1,gold);
+        if(i==0){rect(left+1,y-55,1,1,ink);rect(left+1,y-53,1,1,ink);}
+    }
+    for(int i=0;i<3;i++){
+        int top=y-42+i*39;
+        const auto &g=active(i);
+        cut(x-94,top,188,36,ink);
+        text(complete(i)?"DONE":g.event<=Objects?"BOTH MODES":"REWIND",x-50,top+7,1,accent);
+        text("+",x+32,top+7,1,gold);
+        number(g.low,x+42,top+7,1,gold);text("-",x+52,top+7,1,gold);
+        number(g.high,x+63,top+7,1,gold);currency(x+80,top+7,12);
+        text(g.name,x,top+18,1.1f);
+        int p=save.progress[i];
+        rect(x-80,top+27,88,4,panel);if(p)rect(x-80,top+27,88.f*p/g.target,4,accent);
+        number(p,x+27,top+29,1);text("/",x+47,top+29);number(g.target,x+68,top+29,1);
+    }
+    if(save.lastReward){
+        text("LAST REWARD +",x-11,y+79,1,gold);number(save.lastReward,x+36,y+79,1.1f,gold);
+        currency(x+52,y+79,12);
+    }else text("EACH QUEST ADDS 1 PT / FOOD",x,y+79,1,lavender);
+    button(Return,x,y+100,126,20,"DONE",true);
+}
+void sceneTile(int id,int material,float x,float y,float w,float h,float cols,float rows){
+    quad(x,y,w,h,cols,rows,material,id*4096.f+timeMs*.001f,0xffffff);
+}
+void floorTiles(int id,float x,float y,float w,float h,int cols,int rows){
+    if(projecting){sceneTile(id,-30,x,y,w,h,cols,rows);return;}
+    int material=id<Circuit?-4:-6-(id-Circuit);
+    // The three basic floors share a shader. Separate time ranges carry their IDs.
+    float phase=timeMs*.001f+(id<Circuit?id*4096.f:0);
+    quad(x,y,w,h,cols,rows,material,phase,id==Meadow?panel:maps[id].floor);
+}
+#include "solids.hpp"
+void mapPreview(int x,int y){
+    bool obstacles=category==Obstacles;
+    int map=obstacles?save.map:choice;
+    if(save.threeD&&!obstacles){mapSample(map,x,y);return;}
+    int cols=obstacles||!save.mode?grid::cols:16;
+    int rows=cols==16?16:grid::rows;
+    float d=54.f/rows,left=x-cols*d*.5f;
+    if(save.threeD)sceneTile(map,-30,left,y-27,d*cols,54,cols,rows);
+    else floorTiles(map,left,y-27,d*cols,54,cols,rows);
+    if(obstacles){
+        for(int b=0;b<rows;b++)for(int a=0;a<cols;a++){
+            if(!grid::wall(a,b,choice))continue;
+            float px=left+a*d,py=y-27+b*d;
+            if(save.threeD)raisedBlock(px,py,d,d,1.6f,map);
+            else{
+                rect(px,py,d,d,map?maps[map].wall:edgeColor);
+                rect(px,py,d,1,map?maps[map].trim:lavender);
+            }
+        }
+    }
+    int color=playerColor(map);
+    float py=y+d*.5f;
+    if(save.threeD&&!squareSnake()){
+        auto point=[&](int i){return Vec{x-(i+.5f)*d,py};};
+        snake3d::sweep(5,point,{1,0},d,save.skin,color,false);
+    }else for(int i=0;i<5;i++){
+        float px=x-(i+.5f)*d;
+        if(squareSnake())trackCell(px,py,d,Right,Right,i,4,map,color,-24);
+        else pixelSegment(px,py,i?d:d*1.36f,{1,0},save.skin,part(i,5),color);
+    }
+    if(save.threeD)sceneTile(map,-33,x+2*d,py-d*.5f,d,d,1,1);
+    else currency(x+2.5f*d,py,d*1.45f);
+}
+
+void seconds(int ms,int x,int y,int color){
+    char s[6]={char(ms>=10000?'0'+ms/10000:' '),char('0'+ms/1000%10),'.',char('0'+ms/100%10),'S',0};
+    text(s,x,y,1.15f,color);
+}
+void powerStat(int lv,int x,int y,int c){
+    auto &p=powers[choice];
+    int n=valueAt(choice,lv);
+    if(choice==Paradise-1){
+        number(n,x-5,y,1.12f,c);
+        rect(x+4,y-3,2,2,c);rect(x+9,y+2,2,2,c);
+        text("/",x+7,y,.87f,c,false);
+    }else if(p.base>=1000||choice==MultiPoint-1||choice==Bomb-1)seconds(n,x,y,c);
+    else{
+        number(n,x-12,y,1.1f,c);
+        text(p.unit,x+8,y,.95f,c);
+    }
+}
+void powerPreview(int x,int y){
+    int lv=level(choice);
+    const auto &power=powers[choice];
+    glow(x-34,y-5,23,power.light,.45f+.25f*wave(timeMs,1200));
+    icon(44+(timeMs/95)%8,x-34,y-5,34,power.light);
+    bool discount=choice==Paradise-1;
+    icon(discount?8:power.icon,x-34,y-6+2*wave(timeMs,1200),23);
+    if(choice==HeadStart-1){
+        text(lv>1?"OWNED":"UNLOCK",x+13,y-6,1.2f,accent);
+        text("150 PTS",x,y+15,1.1f);
+        return;
+    }
+    text("LV",x-3,y-9,1.2f,accent);number(lv-discount,x+12,y-9,1.2f,accent);
+    text("/5",x+26,y-9,1.2f);
+    for(int i=0;i<5;i++)rect(x-12+i*11,y+1,9,5,i<lv-discount?accent:panel);
+    if(!powerMaxed()){
+        powerStat(lv,x-27,y+16,white);
+        text(">",x,y+16,1,lavender);
+        powerStat(lv+1,x+26,y+16,accent);
+    }else powerStat(lv,x,y+16,accent);
+}
+namespace menu3d {void preview(int x,int y);}
+void shop(){
+    wallet();button(Return,W-20,19,22,19,nullptr,false,11);
+    int x=CX,y=CY;
+    frameBox(x-111,y-100,222,216,panel,edgeColor);
+    text("SHOP",x,y-84,2.1f,gold);
+    bool power=category==Powers;
+    constexpr int tabs[]={ShowThemes,ShowMaps,ShowPowers,ShowSkins,ShowObstacles};
+    constexpr int widths[]={38,27,38,32,54};
+    const char *names[]={"THEMES","MAPS","POWERS","SKINS","OBSTACLES"};
+    int left=x-104;
+    for(int i=0;i<departmentCount;i++){
+        button(tabs[i],left+widths[i]/2,y-60,widths[i],20,names[i],category==i,-1,.88f);
+        left+=widths[i]+5;
+    }
+    text(category==Obstacles?challenges[choice].name:isSquareChoice()?"SQUARE":category==Skins?skins[choice].name:power?(choice==Paradise-1?"REWIND DISCOUNT":powers[choice].name):category==Maps?mapName(choice):themeShop()?themeName(choice):themes[theme].name,x,y-36,1.52f,accent);
+    frameBox(x-57,y-22,114,56,ink,edgeColor);
+    if(category==Skins)skinPreview(x,y+6);
+    else if(power)powerPreview(x,y+6);
+    else if(category==Maps||category==Obstacles)mapPreview(x,y+6);
+    else if(themeShop())menu3d::preview(x,y+6);
+    else{
+        int tile=themes[theme].tile;
+        quad(x-56,y-21,112,54,(tile%2)*512,(tile/2)*256,512,256,0xffffff);
+        for(int j=4;j>=0;j--){
+            int a=x-7-j*7,b=y+16-int(wave(timeMs+j*170,1300)*5);
+            cut(a-5,b-5,10,10,ink);cut(a-4,b-4,8,8,j%2?buttonShadow:accent);
+            if(!j){rect(a+1,b-3,2,2,ink);rect(a+1,b+1,2,2,ink);}
+        }
+        glow(x+22,y+14,16,themes[theme].light,.7f);
+        currency(x+22,y+14,17);
+    }
+    button(Prev,x-76,y+6,22,27,"<");button(Next,x+76,y+6,22,27,">");
+    for(int i=0;i<catalogSize();i++){
+        int a=x+(2*i-catalogSize()+1)*5;
+        if(i==choice)rect(a-3,y+43,6,3,accent);
+        else rect(a-1,y+43,2,3,!power&&unlocked(i)?white:edgeColor);
+    }
+    bool maxed=power&&powerMaxed();
+    bool selected=power?maxed:selectedItem()==choice;
+    bool lockedMap=(category==Maps||themeShop())&&!unlocked();
+    if(lockedMap){
+        int n=3*questsLeft(themeShop()?choice-1:choice)-quests::done();
+        icon(36,x-67,y+56,15);
+        number(n,x-49,y+56,1.08f,gold);
+        text(n==1?"QUEST TO UNLOCK":"QUESTS TO UNLOCK",x+8,y+56,1,gold);
+    }
+    else if(toast)text("NEED MORE FOOD",x,y+56,1.15f,0xffad94);
+    else if(isSquareChoice()&&!selected)text("FREE",x,y+56,1.14f,gold);
+    else if(maxed)text(choice==HeadStart-1?"OWNED":"MAX LEVEL",x,y+56,1.14f,gold);
+    else if(category==Obstacles&&!choice)text(selected?"OPEN BOARD":"FREE",x,y+56,1.14f);
+    else if(!power&&unlocked())text(selected?"EQUIPPED":"OWNED",x,y+56,1.14f);
+    else{currency(x-15,y+56,12);number(price(),x+6,y+56,1.3f,gold);}
+    button(lockedMap?Goals:selected?Return:Purchase,x,y+79,136,22,lockedMap?"VIEW QUESTS":selected?"DONE":power?(choice==HeadStart-1?"BUY":"UPGRADE"):unlocked()?"EQUIP":"BUY + EQUIP",true);
+    const char *hint=category==Obstacles?"REWIND ONLY / 2D + 3D":category==Skins?(save.threeD?"3D / REWIND + ARENA":"2D / REWIND + ARENA"):power?powers[choice].effect:
+        category==Maps?"APPEARANCE ONLY":themeShop()?(!choice?"FOLLOWS EQUIPPED MAP":lockedMap?"UNLOCK WITH THIS MAP":"FIXED ACROSS ALL MAPS"):"1 FOOD +1 SHOP CREDIT";
+    text(hint,x,y+104,1,lavender);
+}
+void help(){
+    frameBox(CX-104,CY-117,208,234,panel,edgeColor);
+    text("HOW TO PLAY",CX,CY-96,1.8f,accent);
+    const char* lines[]={"REWIND","SWIPE OR USE WASD / ARROWS","AFTER CRASH TAP OR SPACE","PAY FOOD OR USE BOX GIFT","ARENA 100 / L FOR SCORES","DRAG OR USE MOVEMENT KEYS","HOLD SPACE OR BOOST TO DASH","CUT OFF BOTS. AVOID WALLS.","1 FOOD +1 SHOP CREDIT","TROPHY FOR QUESTS"};
+    for(int i=0;i<10;i++)text(lines[i],CX,CY-72+i*13+(i/4)*5,1.08f,i==0||i==4?gold:white);
+    for(int i=0;i<3;i++){
+        icon(12+i,CX-83+i*61,CY+72,13);
+        text(i==0?"MAGNET":i==1?"2X":"SLOW",CX-56+i*61,CY+72,1);
+    }
+    button(Return,CX,CY+97,123,21,"GOT IT",true);
+}
+void sparkle(float x,float y,float z){
+    for(auto &s:sparks)if(s.age>0){
+        float t=1-s.age/float(s.life),d=2.f*(.75f+.25f*t);
+        Vec p=save.mode?s.pos:grid::orient(s.pos);
+        float px=x+p.x*z,py=y+p.y*z;
+        if(!save.mode&&(px<x-z*.5f||py<y-z*.5f||
+            px>x+(grid::portrait()?grid::rows:grid::cols)*z-z*.5f||
+            py>y+(grid::portrait()?grid::cols:grid::rows)*z-z*.5f))continue;
+        if(&s<sparks+70){
+            float scale=(&s<sparks+25?4-3*t:2-2*t)*(.75f+.25f*t);
+            d=z*scale/8;
+            quad(px-d*.75f,py-d*.75f,d*1.5f,d*1.5f,0,0,-29,s.spin*t*s.life*.001f,s.color,4*t*(1-t));
+        }else rect(px-d*.5f,py-d*.5f,d,d,s.color,4*t*(1-t));
+    }
+}
+#include "vfx.hpp"
+void fruit(int k,float x,float y,float d,float opacity=1){
+    int c=k?powers[k-1].light:themes[theme].light;
+    if(projecting&&k<=Pollen){
+        if(save.map!=KoiGarden)glow(x,y,d*(k?1.35f:.88f),k?c:displays[save.map].food,k?.45f*opacity:.25f);
+        if(!k){
+            sceneTile(save.map,-33,x-d*.5f,y-d*.5f,d,d,1,1);
+        }else{
+            int tint=save.map==KoiGarden?displays[save.map].food:0xffffff;
+            quad(x-d*.5f,y-d*.5f,d,d,768+(k%8)*32,256+(k/8)*32,32,32,tint,opacity);
+        }
+        return;
+    }
+    if(k){
+        glow(x,y,d*1.1f,c,.24f*opacity);
+        icon(44+(timeMs/120)%8,x,y,d*1.22f,c,.85f*opacity);
+    }
+    icon(k?powers[k-1].icon:themes[theme].food,x,y,d*(k?.96f:.83f),0xffffff,opacity);
+}
+// ScoreDisplay formats the current run multiplier as a number followed by X.
+void multiplier(int value,float x,float y,float scale,int color,float opacity=1){
+    int digits=1;
+    for(int n=value;n>=10;n/=10)++digits;
+    scale=min(scale,37.f/(6*digits+5));
+    number(value,x-3*scale,y,scale,color,37,opacity);
+    text("X",x+3*digits*scale,y,scale,color,true,opacity);
+}
+void board(){
+    using namespace grid;
+    projecting=save.threeD;
+    int nx=portrait()?rows:cols,ny=portrait()?cols:rows;
+    float rim=projecting?1.f:0.f;
+    float d=min((W-16)/(nx+2*rim),(H-76)/(ny+2*rim));
+    float x=CX-nx*d/2,y=CY-ny*d/2;
+    if(projecting){
+        // The 14 by 22 grid includes the outer ring of blocked cells.
+        const auto &displayStyle=displays[save.map];
+        for(int b=-1;b<=ny;b++)for(int a=-1;a<=nx;a++){
+            if(a>=0&&a<nx&&b>=0&&b<ny)continue;
+            int edge=b<0?(a<0?0:a==nx?2:1):b==ny?(a<0?5:a==nx?7:6):a<0?3:4;
+            quad(x+a*d,y+b*d,d,d,768+edge*32,320,32,32,displayStyle.rim);
+        }
+    }else{
+        frameBox(x-2,y-2,d*nx+4,d*ny+4,ink,edgeColor);
+    }
+    floorTiles(save.map,x,y,d*nx,d*ny,nx,ny);
+    Vec head=orient(display(0));
+    if(projecting&&save.map==Meadow){
+        // Dark Ages lights the dark grid around the moving head.
+        glow(x+(head.x+.5f)*d,y+(head.y+.5f)*d,5*d,0xff490d,.34f);
+    }
+    const auto &style=maps[save.map];
+    for(int i=0;i<cells;i++)if(wall(i%cols,i/cols)){
+        Vec cell=screenCell(i);
+        float a=cell.x,b=cell.y;
+        if(projecting)raisedBlock(x+a*d,y+b*d,d,d,d*.4f,save.map);
+        else if(style.sprite>=0)icon(style.sprite,x+(a+.5f)*d,y+(b+.5f)*d,d);
+        else{
+            cut(x+a*d,y+b*d,d,d,save.map?style.wall:edgeColor);
+            rect(x+a*d+2,y+b*d+1,d-4,1,save.map?style.trim:lavender);
+        }
+    }
+    x+=d*.5f;y+=d*.5f;
+    for(int i=pathStep;i<pathLength;i++){
+        Vec pt=screenCell(path[i]);float a=x+pt.x*d,b=y+pt.y*d;
+        if(i>max(pathStep+1,trailAge*pathLength/3000))break;
+        if(i+1<pathLength){
+            Vec next=screenCell(path[i+1]);
+            float cx=x+(pt.x+next.x)*d*.5f,cy=y+(pt.y+next.y)*d*.5f;
+            ball(cx,cy,d*.095f,gold);
+        }
+        ball(a,b,d*(i==pathStep?.34f:.19f),i==pathStep?white:gold);
+        if(i==pathStep){
+            glow(a,b,1.2f*d,gold,.7f);
+            if(i+1<pathLength){
+                Vec axis=screenCell(path[i+1])-pt;
+                Vec side={-axis.y,axis.x};
+                for(int k=-2;k<=2;k++){
+                    Vec tip=axis*((1-absf(k))*.075f*d)+side*(k*.07f*d);
+                    rect(a+tip.x-.05f*d,b+tip.y-.05f*d,d*.10f,d*.10f,ink);
+                }
+            }
+        }
+    }
+    for(int j=0;j<slots;j++)if(pickup[j]>=0){
+        Vec pt=screenCell(pickup[j]);
+        fruit(kind[j],x+pt.x*d,y+pt.y*d,d,pickupOpacity(j));
+    }
+
+    float hx=x+head.x*d,hy=y+head.y*d;
+    int color=screen==Reversing?0x75ecff:playerColor(save.map);
+    if(magnet||(projecting&&squareSnake()&&save.map!=KoiGarden))glow(hx,hy,d*(magnet?3.f:1.75f),color,.36f);
+    drawTrack(x,y,d,color);
+    if(remaining&&screen==Reversing)
+        vfx::rewind(hx,hy,d,1-(remaining-elapsed/55.f)/max(1,rewindSteps));
+    if(shake&&!projecting){
+        Vec pt=orient({float(clamp(crashX,0,cols-1)),float(clamp(crashY,0,rows-1))});
+        vfx::impact(x+pt.x*d,y+pt.y*d,d,shake);
+    }
+    if(magnet){
+        float radius=d*root(float(magnetRange2(level(0))));
+        float fade=clamp(min(magnet,strength(Magnet)-magnet)*.001f,0.f,1.f);
+        if(projecting){
+            radius*=fade*fade*(3-2*fade);
+            int arcs=0;
+            for(int p:pickup)if(p>=0&&arcs<7){
+                Vec delta=(screenCell(p)-head)*d;
+                if(delta.len2()<4*radius*radius){
+                    vfx::bolt(hx,hy,hx+delta.x,hy+delta.y,0xfd46b0);++arcs;
+                }
+            }
+        }
+        vfx::field(hx,hy,radius,projecting?0xfd46b0:0xff8998,false);
+    }
+    if(shield)vfx::field(hx,hy,d*.92f,0x80fff4,true);
+    if(zap)vfx::bolt(hx,hy,x+screenCell(zapCell).x*d,y+screenCell(zapCell).y*d,0xbca2ff);
+    if(projecting){
+        screenRaster(x-d*.5f,y-d*.5f,d*nx,d*ny,nx,ny);
+        hy=screenY(hy);projecting=false;
+    }
+    if(save.threeD){
+        if(shake)vfx::crashWaves(hx,hy,d,shake);
+        for(auto &p:indicators)if(p.remaining>0){
+            Vec at=screenCell(p.cell);
+            int k=p.kind;
+            bool named=k&&k!=MultiPoint&&k!=Double&&k!=HeadStart;
+            float u=1-p.remaining/(named?1000.f:1500.f);
+            float ax=x+at.x*d,ay=y+at.y*d;
+            if(named){
+                float scale=1+.5f*u;
+                float half=length(powers[k-1].name)*3*scale;
+                text(powers[k-1].name,clamp(ax,half+2,W-half-2),max(37.f,ay-.85f*d),
+                     scale,white,true,1-u);
+            }else{
+                float scale=(k==Double?.30f:.20f)+.5f*u;
+                float rise=2.5f*d*root(u)*(.6f+.4f*u);
+                if(k==Double)multiplier(p.amount,clamp(ax,20.f,W-20.f),max(36.f,ay-rise),scale*d/5,gold,1-u);
+                else number(p.amount,ax,max(36.f,ay-rise),scale*d/5,white,35,1-u);
+            }
+        }
+    }
+    sparkle(x,y,d);
+    if(shake&&save.threeD)vfx::distort(hx,hy,d,shake);
+    if(flash&&!save.threeD){
+        float ax=clamp(hx,23.f,W-23.f),ay=hy+(hy<48?1.3f:-1.3f)*d;
+        if(lastKind==Double)multiplier(scoreRate(),ax,ay,1.3f,gold);
+        else if(lastPoints){text("+",ax-11,ay,1,gold);number(lastPoints,ax+4,ay,1,gold,22);}
+    }
+    if(transition){
+        rect(x-d*.5f,y-d*.5f,d*nx,d*ny,white,(1000-transition)*.00085f);
+        cut(CX-46,CY-10,92,20,ink);text("PARADISE",CX,CY,1.5f,gold);
+    }
+    int k=0;
+    const int timers[]={magnet,slow,shield,plasma,pathTime};
+    const int icons[]={12,14,32,33,27};
+    for(int i=0;i<5;i++)if(timers[i]){
+        int a=k<3?11+k*22:W-66+(k-3)*22;
+        icon(icons[i],a,H-16,11);number((timers[i]+999)/1000,a+10,H-16,.9f);k++;
+    }
+    if(notice&&!bonus&&screen!=Dead&&screen!=Pause){
+        if(awardAmount){
+            cut(CX-84,29,168,14,ink);text(message,CX-22,36,1,accent);
+            text("+",CX+33,36,1,gold);number(awardAmount,CX+58,36,1,gold,39);
+        }else{
+            cut(CX-65,29,130,14,ink);text(message,CX,36,1,accent);
+        }
+    }
+    if(pathLength){
+        icon(27,CX+58,H-17,11);number(pathStep,CX+71,H-17,1,white);
+        text("/",CX+81,H-17,1,lavender);number(pathLength,CX+92,H-17,1,gold);
+    }
+    cut(CX-43,H-24,86,15,ink);
+    icon(8,CX-34,H-17,11,accent);
+    text("REWIND",CX-8,H-17,.9f);
+    if(freeRewind)text("FREE",CX+25,H-17,1,accent);
+    else{
+        currency(CX+14,H-17,10);
+        number(rewindPrice(),CX+30,H-17,1,save.coins>=rewindPrice()?gold:lavender,19);
+    }
+}
+int wormColor(int id){
+    constexpr int colors[]={0x60dbff,0xed7fff,0xff6969,0xffcc59,0x9685ff,0x41ffbc,
+        0xff95bb,0x60aafa,0xff9357,0xfbe5ff,0x45e6ef,0xd7abff};
+    if(!id)return accent;
+    return colors[(id-1)%12];
+}
+void label(int id,float x,float y,float z,int color){
+    if(!id){
+        const char* name=users::current().name.value;
+        text(name,x,y,min(z,43.f/(length(name)*6-1)),color);return;
+    }
+    char name[]="BOT 000";
+    name[4]+=id/100;name[5]+=id/10%10;name[6]+=id%10;
+    text(name,x,y,z,color);
+}
+void scoreRow(int id,int y){
+    using namespace arena;
+    auto &w=snakes[id];
+    int c=wormColor(id);
+    number(rank[id],CX-87,y,1.04f,rank[id]<=3?gold:white);
+    ball(CX-65,y,2.6f,c);
+    label(id,CX-36,y,1.05f,c);
+    number(w.kos,CX+8,y,1,white,25);
+    if(w.n)number(w.n,CX+39,y);else text("OUT",CX+39,y,.94f,lavender);
+    number(w.score,CX+80,y,1.08f,id?white:accent,39);
+}
+void standings(){
+    using namespace arena;
+    frameBox(CX-108,CY-125,216,248,panel,edgeColor);
+    icon(3,CX-73,CY-110,14);text("LEADERBOARD",CX,CY-110,1.75f,gold);
+    text(levels[save.difficulty],CX-66,CY-93,1,accent);
+    text("100 BOTS",CX,CY-93,1,lavender);
+    text(previous==Dead?"FINAL":"PAUSED",CX+69,CY-93,1,lavender);
+    int y=CY-77;
+    text("RANK",CX-87,y,.95f,lavender);text("SNAKE",CX-36,y,1,lavender);
+    text("KO",CX+8,y,1,lavender);text("SIZE",CX+39,y,1,lavender);
+    text("SCORE",CX+80,y,1,lavender);
+    int n=0;
+    for(int i=0;i<players;i++){
+        int id=order[i];
+        if(!id)continue;
+        int row=n++-page*pageSize;
+        if(row<0||row>=pageSize)continue;
+        int line=CY-63+row*13;
+        if(row%2==0)rect(CX-102,line-6,204,13,ink,.42f);
+        scoreRow(id,line);
+    }
+    cut(CX-102,CY+62,204,17,ink);scoreRow(0,CY+70);
+    button(Prev,CX-87,CY+100,25,22,"<");
+    number(page+1,CX-58,CY+100,1.15f,gold);text("/ 10",CX-36,CY+100,1);
+    button(Next,CX-7,CY+100,25,22,">");
+    button(Scores,CX+58,CY+100,78,22,"BACK",true);
+}
+void arenaHud(){
+    using namespace arena;
+    // Keep the middle clear for the player and the front edge of the camera.
+    int right=W-8;
+    bool wide=W>=350;
+    int width=wide?86:78;
+    int x=right-width/2;
+    int lines=wide?3:1;
+    int height=32+lines*12;
+    cut(right-width,32,width,height,ink);
+    hit(x,32+height/2,width,height,Scores);
+    icon(3,x-29,40,11);text("SCORES >",x+7,40,1,gold);
+    for(int i=0;i<lines;i++){
+        int id=order[i];
+        label(id,x-12,54+i*12,.91f,wormColor(id));
+        number(snakes[id].score,x+24,54+i*12,.94f,white,width-54);
+    }
+    int bottom=54+lines*12;
+    text("RANK",x-20,bottom,.93f,accent);
+    number(rank[0],x+4,bottom,.94f,accent);text("/101",x+24,bottom,.88f);
+    int size=wide?57:43;
+    int mx=10,my=34;
+    frameBox(mx,my,size,size,ink,edgeColor);
+    float scale=(size-6)/float(extent);
+    for(int i=1;i<players;i++){
+        Worm &w=snakes[i];
+        if(w.n)rect(mx+3+w.pos[0].x*scale,my+3+w.pos[0].y*scale,1.2f,1.2f,0xe3deff,.7f);
+    }
+    Vec h=snakes[0].pos[0];
+    ball(mx+3+h.x*scale,my+3+h.y*scale,2.4f,accent);
+    cut(7,H-29,121,18,ink);
+    button(Special,W-43,H-20,65,23,"BOOST",boost);
+    text("SIZE",24,H-20,1.2f);number(snakes[0].n,52,H-20,1.2f,accent);
+    text("K.O.",83,H-20,1.15f);number(kills,110,H-20,1.15f,gold,28);
+}
+void arenaView(){
+    using namespace arena;
+    float z=max(1.f,min(W,H-38)/230.f);
+    Vec head=snakes[0].pos[0];
+    float x=CX-head.x*z,y=CY-head.y*z;
+    float span=extent*z;
+    shade(ink,.8f);
+    projecting=save.threeD;
+    floorTiles(save.map,x,y,span,span,128,128);
+    rect(x,y,span,2,0xff6666);rect(x,y+span,span,2,0xff6666);
+    rect(x,y,2,span,0xff6666);rect(x+span,y,2,span,0xff6666);
+    Vec low=view.local(0,0),high=view.local(1,1);
+    if(projecting){
+        low.y=CY+(low.y-CY)/pitchCos;high.y=CY+(high.y-CY)/pitchCos;
+    }
+    float rangeX=max(CX-low.x,high.x-CX),rangeY=max(CY-low.y,high.y-CY);
+    near(head,(max(rangeX,rangeY)+18)/z,[&](int b){
+        for(int f=foodHead[b]-1;f>=0&&count<1700;f=foodNext[f]-1){
+            Vec p=food[f];fruit(0,x+p.x*z,y+p.y*z,6.5f*z);
+        }
+    });
+    sparkle(x,y,z);
+    for(int j=players-1;j>=0;--j){
+        auto &w=snakes[j];if(!w.n||(j&&count>2850))continue;
+        Vec d=w.pos[0]-head;
+        if(absf(d.x)>rangeX/z+4*w.n+20||absf(d.y)>rangeY/z+4*w.n+20)continue;
+        int skin=j?0:save.skin;
+        int color=j?wormColor(j):playerColor(save.map);
+        bool square=j?projecting:squareSnake();
+        if(projecting&&!square){
+            auto point=[&](int i){return Vec{x,y}+w.pos[i]*z;};
+            if(w.fast)glow(point(0).x,point(0).y,12*z,color,.52f);
+            snake3d::sweep(w.n,point,w.heading,9.5f*z,skin,color,screen==Playing);
+            continue;
+        }
+        for(int i=w.n-1;i>=0;i--){
+            float a=x+w.pos[i].x*z,b=y+w.pos[i].y*z;
+            if(a<low.x-25||b<low.y-25||a>high.x+25||b>high.y+25)continue;
+            if((projecting&&!i&&save.map!=KoiGarden)||w.fast)glow(a,b,12*z,color,.52f);
+            Vec dir=i?w.pos[i-1]-w.pos[min(i+1,w.n-1)]:w.heading;
+            if(dir.len2()<.001f)dir=w.heading;
+            dir=dir.unit();
+            int role=part(i,w.n);
+            if(square){
+                quad(a-6*z,b-6*z,12*z,12*z,dir.x,dir.y,-26,4*save.map+role,color);
+            }else{
+                if(!j&&!i)tongue(a,b,11.f*z,dir);
+                pixelSegment(a,b,(i?8.55f:11.f)*z,dir,skin,role,color);
+            }
+            if(!i){
+                float ly=(projecting?screenY(b)-3*z:b)-11*z;
+                projecting=false;
+                bool underMap=a<90&&ly<102,underScores=a>W-115&&ly<107;
+                if(j&&a>=22&&a<=W-22&&ly>=34&&ly<H-40&&!underMap&&!underScores)
+                    label(j,a,ly,.88f,color);
+                projecting=save.threeD;
+            }
+        }
+    }
+    if(shake)vfx::impact(CX,CY,10*z,shake);
+    if(projecting)screenRaster(x,y,span,span,128,128);
+    projecting=false;
+    arenaHud();
+}
+void revival(){
+    int price=grid::rewindPrice();
+    bool enough=save.coins>=price;
+    frameBox(CX-89,CY-86,178,172,panel,edgeColor);
+    text("REWIND?",CX,CY-67,2,gold);
+    text("SCORE",CX-38,CY-44,1.1f);
+    number(sessionScore,CX-38,CY-29,1.35f,accent);
+    text("WALLET",CX+38,CY-44,1.1f);
+    number(save.coins,CX+38,CY-29,1.35f,gold);
+    if(freeRewind)button(Special,CX-38,CY+6,67,24,"FREE",true,8,1.15f);
+    int x=CX+(freeRewind?36:0),w=freeRewind?71:142;
+    if(enough)button(PayRewind,x,CY+6,w,24,nullptr,!freeRewind);
+    else frameBox(x-w/2,CY-6,w,24,ink,edgeColor);
+    int color=!enough?lavender:freeRewind?white:ink;
+    if(!freeRewind)text(enough?"REWIND":"NEED",x-23,CY+6,1.25f,color,false);
+    currency(x+(freeRewind?-20:13),CY+6,14);
+    number(price,x+(freeRewind?8:42),CY+6,1.3f,color,35);
+    button(Restart,CX,CY+36,142,21,"RESTART",!enough&&!freeRewind);
+    button(Leave,CX,CY+63,142,20,"HOME",false,11);
+}
+void overlay(){
+    bool paused=screen==Pause;
+    shade(ink,.52f);
+    if(grid::offerRewind()){revival();return;}
+    frameBox(CX-89,CY-86,178,172,panel,edgeColor);
+    if(paused)button(OpenOptions,CX+70,CY-66,19,18,nullptr,false,35);
+    text(paused?"PAUSED":screen==Won?"CLEARED":"GAME OVER",CX,CY-65,2,paused?white:gold);
+    text("SCORE",CX-32,CY-38,1.25f);number(sessionScore,CX-32,CY-20,1.5f,accent);
+    text("FOOD",CX+32,CY-38,1.25f);number(eaten,CX+32,CY-20,1.5f,gold);
+    if(paused&&!save.mode)button(Resume,CX,CY+7,142,23,"RESUME",true);
+    if(save.mode){
+        if(paused){
+            button(Resume,CX-37,CY+7,68,23,"RESUME",true,-1,1.25f);
+            button(Scores,CX+37,CY+7,68,23,"SCORES",false,-1,1.25f);
+        }else button(Scores,CX,CY+7,142,23,"SCORES",false,3);
+    }
+    button(Restart,CX,CY+36,142,21,"RESTART",!paused);
+    button(Leave,CX,CY+63,142,20,"HOME",false,11);
+}
+#include "menu3d.hpp"
+void paint(){
+    paintedScreen=screen;paintedMode=save.mode;
+    count=nHits=0;selectPalette();
+    pitchCos=save.mode?.82f:1.f;
+    if(screen==Home&&save.threeD){menu3d::home();return;}
+    if(!save.threeD)landscape();
+    else if(screen==Options||screen==Players||screen==Help||screen==Missions||screen==Standings||screen==Shop)
+        menu3d::backdrop();
+    if(screen==Home){home();return;}
+    if(screen==Players){users::popup();return;}
+    if(screen==Options){options::popup();return;}
+    if(screen==Standings){standings();return;}
+    if(screen==Shop){shop();return;}
+    if(screen==Help){help();return;}
+    if(screen==Missions){missions();return;}
+    if(save.threeD){
+        Vec p=view.local(0,0);
+        sceneTile(save.map,-31,p.x,p.y,1/view.sx,1/view.sy,1/(view.sx*12),1/(view.sy*12));
+    }else shade(ink,.55f);
+    if(save.mode)arenaView();else board();
+    frameBox(8,7,51,17,panel,edgeColor);
+    currency(18,15,13);number(eaten,41,15,1.3f,gold,29);
+    cut(CX-49,6,98,19,ink);
+    if(save.mode){
+        text("SCORE",CX-23,15,1.2f,white);
+        number(sessionScore,CX+21,15,sessionScore>9999?1.1f:1.6f,accent,44);
+    }else{
+        int rate=grid::scoreRate();
+        if(rate>1){
+            multiplier(rate,CX-28,15,1.4f,gold);
+            rect(CX-7,10,1,11,edgeColor);
+        }
+        number(sessionScore,rate>1?CX+20:CX,15,1.65f,white,rate>1?48:84);
+    }
+    button(PauseGame,W-18,15,20,18,nullptr,false,10);
+    button(OpenOptions,W-44,15,20,18,nullptr,false,35);
+    if(bonus){
+        cut(CX-60,29,120,unlockedMap>=0?30:16,ink);
+        icon(3,CX-49,37,12);text("QUEST +",CX-12,37,1,gold);number(reward,CX+18,37,1,gold);
+        currency(CX+37,37,12);
+        if(unlockedMap>=0){
+            icon(36+clamp((2200-bonus)/95,0,7),CX-46,51,14);
+            text("OPEN",CX-26,51,1,white);
+            text(mapName(unlockedMap),CX+22,51,1,accent);
+        }
+    }
+    if(screen==Ready||screen==Reversing){
+        cut(CX-89,CY+24,178,23,ink);
+        text(screen==Reversing?"REWINDING...":save.mode?"DRAG OR ARROWS TO STEER":"SWIPE OR ARROWS TO MOVE",CX,CY+35,1.15f,accent);
+    }
+    if(showingImpact()){nHits=0;return;}
+    if(screen==Pause||screen==Dead||screen==Won){nHits=0;overlay();}
+}

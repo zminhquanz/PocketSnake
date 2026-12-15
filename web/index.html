@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#100e35">
+<title>Pocket Snake</title>
+<link rel="icon" href="icon.svg">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#100e35;color:#fff8dd;overflow:hidden;font:18px monospace}
+canvas{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none;user-select:none;outline:none}
+#safe{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+p{position:absolute;top:45%;left:10%;width:80%;text-align:center}
+</style>
+<canvas tabindex="0" aria-label="Pocket Snake. Enter to play, arrow keys to steer, Space for special, H for help, B for shop."></canvas>
+<div id="safe"></div>
+<p>POCKET SNAKE</p>
+<script type="module" src="game.js"></script>
+</html>
