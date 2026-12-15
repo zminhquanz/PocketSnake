@@ -25,7 +25,10 @@ for(let map=0;map<7;map++)for(let mode=0;mode<2;mode++){
 g=fresh();g.init(123);save()[1]=99;save()[42]=1;save()[7]=1;save()[5]=3;
 const old=snapshot().slice(0,1164);restore(old);
 assert.equal(save()[1],99);assert.equal(g.state(23),0);
-assert(!render().some(q=>q[6]===228&&q[5]===256),'dedicated 3D title');
+const home=render();
+assert(home.some(q=>q[6]===-35),'the 3D menu keeps its Play ring');
+assert.equal(home.filter(q=>q[4]===512&&q[5]===256&&q[6]===228).length,2,
+    'the Pocket Snake wordmark has a face and a depth layer in 3D');
 keys(11,68);
 const layouts=new Set();
 for(const [index,price] of [100,160,240,360,520,750].entries()){

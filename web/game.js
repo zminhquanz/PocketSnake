@@ -134,6 +134,12 @@ async function glRenderer(atlas,target=canvas,lost=()=>{}){
 
 async function start(){
   const audio=gameAudio(fetchAsset);
+  // Register before loading assets so the first gesture can unlock Web Audio.
+  const unlockAudio=e=>{
+    if(e.isTrusted&&!e.repeat&&!document.hidden)audio.unlock();
+  };
+  window.addEventListener('keydown',unlockAudio,true);
+  window.addEventListener('pointerup',unlockAudio,true);
   const [module,data]=await Promise.all([fetchAsset('game.wasm',true),fetchAsset('atlas.bin',true)]);
   const {instance:{exports:g}}=await WebAssembly.instantiate(module);
   const atlas=new Uint8Array(data);
@@ -148,6 +154,9 @@ async function start(){
   save.set(bytes);
   if(bytes.length===save.length)prior.set(save);
   if(!g.loadPlayers(Date.now()|0,bytes.length))throw Error('Cannot load players. Original save preserved.');
+  audio.background(document.hidden);
+  audio.unlock();
+  audio.frame(g);
   let retry=0;
   function persist(){
     if(Date.now()<retry)return;
@@ -185,7 +194,6 @@ async function start(){
     }
     if(!keys[e.code])return;
     e.preventDefault();if(e.repeat)return;
-    if(e.type==='keydown')audio.unlock();
     g.key(keys[e.code]*(e.type==='keydown'?1:-1));
   };
   window.onblur=()=>{audio.background(true);g.key(20)};
@@ -196,8 +204,7 @@ async function start(){
   };
   function pointer(e){
     let type=e.type==='pointerdown'?0:e.type==='pointermove'?1:2;
-    if(!type){audio.unlock();canvas.setPointerCapture(e.pointerId);}
-    if(e.type==='pointerup')audio.unlock();
+    if(!type)canvas.setPointerCapture(e.pointerId);
     if(type===1&&!canvas.hasPointerCapture(e.pointerId))return;
     const bounds=canvas.getBoundingClientRect();
     if(bounds.width&&bounds.height)

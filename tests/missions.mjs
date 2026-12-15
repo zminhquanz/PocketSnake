@@ -29,6 +29,31 @@ assert.equal(g.p[7],1);assert.equal(g.p[1],wallet);
 g.key(6);g.key(10);g.key(9);g.key(2);g.tick(480);
 assert.equal(g.state(1),4);assert.equal(g.standing(0,1),4);
 assert.equal(g.p[1],wallet+1);
+assert.deepEqual([...g.p.slice(20,23)],[1,0,0],'Arena does not count starts or collected items');
+
+const arena=create();
+arena.p[9]=1;
+arena.p.set([24,2,494],20);
+const progress=[...arena.p.slice(17,26)];
+arena.key(9);
+arena.key(2);
+arena.tick(480);
+assert.equal(arena.p[1],arena.state(2),'Arena food still goes into the wallet');
+assert(arena.state(1)>0,'Arena food still scores');
+arena.tick(16000);
+assert.equal(arena.state(),6);
+assert.equal(arena.p[5],1,'Arena cannot unlock a quest map');
+assert.deepEqual([...arena.p.slice(17,26)],progress,'Arena leaves quest progress and rewards alone');
+arena.key(6);arena.key(10);arena.key(9);arena.key(2);arena.tick(7800);
+assert.equal(arena.p[5],3,'Rewind can finish the same quests and unlock Blue LED');
+
+const arenaScore=create();
+arenaScore.p[9]=1;arenaScore.p[5]=7;
+arenaScore.p.set([31,32,33,0,0,998],17);
+arenaScore.key(9);arenaScore.key(2);arenaScore.tick(1500);
+assert(arenaScore.state(1)>2);
+assert.equal(arenaScore.p[22],998,'Arena score does not count toward quests');
+
 const old=create();
 old.p.set([3,777,211,600,9,9,3,3,0,0,100,5,2,0,5,2,3,1,1,0,4,2,10,6,123]);
 old.init(5);assert.equal(old.state(12),3);

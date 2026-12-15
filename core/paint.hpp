@@ -190,7 +190,7 @@ void missions(){
         int top=y-42+i*39;
         const auto &g=active(i);
         cut(x-94,top,188,36,ink);
-        text(complete(i)?"DONE":g.event<=Objects?"BOTH MODES":"REWIND",x-50,top+7,1,accent);
+        text(complete(i)?"DONE":"REWIND ONLY",x-50,top+7,1,accent);
         text("+",x+32,top+7,1,gold);
         number(g.low,x+42,top+7,1,gold);text("-",x+52,top+7,1,gold);
         number(g.high,x+63,top+7,1,gold);currency(x+80,top+7,12);

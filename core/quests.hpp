@@ -95,6 +95,7 @@ void check(){
 int moves,clean,runFood,runMulti;
 bool caught;
 void track(Event event,int amount=1){
+    if(save.mode)return;
     for(int i=0;i<3;i++){
         const auto &g=active(i);
         if(g.event!=event||complete(i))continue;
@@ -120,7 +121,7 @@ void move(){
 void afterCell(){track(Clean,++clean);}
 void crashed(){
     track(Crash);
-    if(!save.mode)track(CrashRange);
+    track(CrashRange);
 }
 void pulled(){caught=true;track(MagnetFood);}
 void expired(){if(!caught)track(EmptyMagnet);}

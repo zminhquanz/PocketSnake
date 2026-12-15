@@ -178,8 +178,11 @@ void begin(){
     tailAge=indicatorIndex=sparkIndex=0;effectSeed=seed;
     for(auto &s:sparks)s.age=0;
     for(auto &p:indicators)p.remaining=0;
-    quests::start();
-    if(save.mode) arena::reset();else grid::reset();
+    if(save.mode)arena::reset();
+    else{
+        quests::start();
+        grid::reset();
+    }
     screen=Ready;cue(SButton);
 }
 void prepare(int n){

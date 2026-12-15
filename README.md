@@ -1,4 +1,4 @@
-# Pocket Snake 1.19
+# Pocket Snake 1.19.1
 
 Game rắn săn mồi ngoại tuyến. Một mô-đun WebAssembly chạy luật chơi, bot, cửa hàng, nhiệm vụ và dựng danh sách sprite cho cả ba nền tảng. Giao diện game dùng tiếng Anh.
 
@@ -118,7 +118,7 @@ Bàn Rewind có ba mồi thường lúc đầu. Sau 20 giây chơi, hai vật ph
 
 ### Nhiệm vụ
 
-Chạm cúp hoặc nhấn **Q** ở menu. Hoàn thành cả ba mục tiêu để mở bản đồ tiếp theo. Mỗi hàng chuyển sang **Done** khi hoàn thành và trả thưởng một lần. **Both Modes** tính cả Arena 100 và Rewind. **Rewind** chỉ tính khi chơi Rewind. Mồi thường và power-up đều tính là vật phẩm.
+Chạm cúp hoặc nhấn **Q** ở menu. Hoàn thành cả ba mục tiêu trong **Rewind** để mở bản đồ tiếp theo. Mỗi hàng chuyển sang **Done** khi hoàn thành và trả thưởng một lần. Arena vẫn cộng điểm và mồi vào ví. Mồi thường và power-up đều tính là vật phẩm khi làm nhiệm vụ trong Rewind.
 
 | Bản đồ mở khóa | Mục tiêu 1 | Mục tiêu 2 | Mục tiêu 3 |
 |---|---|---|---|

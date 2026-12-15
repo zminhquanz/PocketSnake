@@ -64,6 +64,18 @@ void preview(int x,int y){
     quad(x-4,y+4,10,10,920,448,32,32,0xffffff);
     sprite(4,x-39,y+9,22);sprite(3,x+39,y+9,22);
 }
+void title(int x,int y){
+    float scale=min(.68f,(W-24)/264.f);
+    float left=x-114*scale,top=y-33-106*scale;
+    glow(x,top+47*scale,88*scale,accent,.26f);
+    // Carry the original Pocket Snake lettering into the 3D menu.
+    quad(left+2,top+4,228*scale,106*scale,512,256,228,106,ink,.82f);
+    quad(left,top,228*scale,106*scale,512,256,228,106,0xffffff);
+    float mascotX=x+87*scale,mascotY=top-2*scale+wave(timeMs,1900)*2;
+    quad(mascotX,mascotY,39*scale,42*scale,512,416,27,29,0xffffff);
+    float foodX=x-104*scale,foodY=top+28*scale;
+    sceneTile(uiMap,-33,foodX-8,foodY-8,16,16,1,1);
+}
 void home(){
     backdrop();
     int x=CX,y=CY;
@@ -84,9 +96,7 @@ void home(){
     plate(W-19,18,26,22);
     text("?",W-19,18,1.7f,white);
     hit(W-19,18,29,26,Guide);
-    // Preserve the Pocket Snake name and the original tap-to-play rhythm.
-    quad(x-53,y-96,107,24,736,488,107,24,white);
-    quad(x-58,y-68,116,31,846,488,89,24,accent);
+    title(x,y);
     plate(x,y-18,168,24);
     text("<",x-72,y-18,1.44f,accent);text(">",x+72,y-18,1.44f,accent);
     if(!save.mode&&challenge().active){
