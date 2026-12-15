@@ -6,6 +6,7 @@ Game rắn săn mồi ngoại tuyến. Một mô-đun WebAssembly chạy luật 
 
 | Bản | Cách mở |
 |---|---|
+| Web online | [Chơi Pocket Snake trên GitHub Pages](https://zminhquanz.github.io/PocketSnake/). |
 | Web offline | Mở `dist/PocketSnake.html` trong Chrome hoặc Edge hiện đại. Không cần cài đặt. Tệp gói sẵn Wasm, shader và ảnh, cần trình duyệt hỗ trợ DecompressionStream. |
 | Web qua HTTP | Trong thư mục dự án chạy `node scripts/serve.mjs`, mở [localhost](http://127.0.0.1:8080/). Thêm `?gl` để khởi động với WebGL 2. Có thể đưa thư mục `web/` lên máy chủ tĩnh HTTPS. |
 | Windows x64 | Mở `dist/windows/PocketSnake.exe`. Nếu dùng ZIP, giải nén cả thư mục trước. Cần driver hỗ trợ OpenGL 3.3. |
@@ -15,7 +16,7 @@ Game rắn săn mồi ngoại tuyến. Một mô-đun WebAssembly chạy luật 
 
 Chọn **Options → View → 3D**. Dòng **3D Theme** cho phép chuyển qua các theme đã mở bằng hai mũi tên. **Default** tự lấy giao diện của map đang trang bị, kể cả khi bạn đổi map sau đó. Chọn tên cụ thể để giữ giao diện cố định. Ví dụ, bạn có thể dùng menu và HUD Blue LED khi chơi trên sân Star Dust.
 
-**Shop → Themes** trong 3D cho xem trước Default và bảy theme. Chọn **Equip** để áp dụng. Nếu chưa mở map, chọn **View Quests** để xem các nhiệm vụ. Mỗi theme được mở miễn phí cùng map tương ứng. Game ghi nhớ lựa chọn 3D riêng cho từng hồ sơ. Hồ sơ cũ bắt đầu ở Default. Chuyển về 2D sẽ dùng lại theme 2D đã chọn. Xem [đối chiếu REA 1.19](docs/rea-1.19.md).
+**Shop → Themes** trong 3D cho xem trước Default và bảy theme. Chọn **Equip** để áp dụng. Nếu chưa mở map, chọn **View Quests** để xem các nhiệm vụ. Mỗi theme được mở miễn phí cùng map tương ứng. Game ghi nhớ lựa chọn 3D riêng cho từng hồ sơ. Hồ sơ cũ bắt đầu ở Default. Chuyển về 2D sẽ dùng lại theme 2D đã chọn.
 
 ## Hướng màn hình
 
@@ -46,7 +47,7 @@ Từ bản 1.1.1, giao diện tự căn theo diện tích hiển thị khả d�
 ## Điều khiển
 
 - Dùng trái/phải hoặc chạm hàng **Rewind / Arena** để chuyển chế độ. Chọn **Play**, sau đó vuốt hoặc dùng phím mũi tên, WASD để bắt đầu.
-- **Rewind** có 12 × 20 ô di chuyển trên màn hình dọc, 20 × 12 ô trên màn hình ngang. Bản 3D hiển thị thêm một vòng tường. Rắn xuất phát từ một ô, dài dần tới mục tiêu 10 đốt ban đầu. Thời gian cơ sở là 300 ms mỗi bước, nhân 0,999 sau mỗi 250 ms chơi. Từ ô thân thứ 11, mỗi lần rắn đạt chiều dài mới, thời gian mỗi bước giảm thêm 1%. Các ô mọc lại sau khi tua hoặc đi Trail không được tính lần nữa. Giới hạn thông thường là 90 ms mỗi bước. Paradise dùng các mốc riêng. Xem [đối chiếu REA 1.17](docs/rea-1.17.md).
+- **Rewind** có 12 × 20 ô di chuyển trên màn hình dọc, 20 × 12 ô trên màn hình ngang. Bản 3D hiển thị thêm một vòng tường. Rắn xuất phát từ một ô, dài dần tới mục tiêu 10 đốt ban đầu. Thời gian cơ sở là 300 ms mỗi bước, nhân 0,999 sau mỗi 250 ms chơi. Từ ô thân thứ 11, mỗi lần rắn đạt chiều dài mới, thời gian mỗi bước giảm thêm 1%. Các ô mọc lại sau khi tua hoặc đi Trail không được tính lần nữa. Giới hạn thông thường là 90 ms mỗi bước. Paradise dùng các mốc riêng.
 - **Rewind** có hai kiểu chuyển động. Chọn **Smooth** (mặc định) để đầu và thân di chuyển liên tục, kể cả khi tua. **Classic** bước từng ô. Chạm nút ở menu hoặc nhấn lên/xuống để đổi. Smooth nhận lệnh rẽ cho tâm ô tiếp theo. Cả hai giữ lưới va chạm và rẽ vuông góc. Ăn để lớn lên, tránh chạm tường, chướng ngại và thân. Sau khi va chạm, rắn phải có ít nhất bốn đốt thân ngoài đầu để được tua. Khi bảng **Rewind?** hiện ra, chọn giá bằng trái cây hoặc **Free** nếu có quà. Space ưu tiên lượt miễn phí. Rắn lùi đầu tối đa 20 bước, còn ít nhất ba đốt thân. Chọn hướng để đi tiếp.
 - Chọn **Shop → Powers** để nâng cấp vật phẩm và mua giảm giá hồi sinh.
 - **Arena 100** cho phép đổi hướng liên tục bằng kéo chuột, chạm kéo hoặc bàn phím. Cắt đường bot để chúng đâm vào thân bạn và rơi mồi. Được đi xuyên thân mình. Tránh mép bản đồ và thân đối thủ. Giữ Space hoặc Boost để tăng tốc bằng chiều dài của rắn. Phải còn trên 6 đốt.
@@ -56,7 +57,7 @@ Từ bản 1.1.1, giao diện tự căn theo diện tích hiển thị khả d�
 
 Một ván mới bắt đầu với giá 5 trái. Các lần trả phí tiếp theo có giá 10, 20, 40, 80, 150, 300, 600, 1.200, 2.500, 5.000 và tối đa 10.000 trái. Chỉ trừ tiền khi bạn chọn hồi sinh và ví đủ trả. Restart và Home bỏ qua đề nghị. Crash Helmet chặn va chạm trước khi đề nghị hồi sinh xuất hiện.
 
-**Mystery Box** có 20% cơ hội tặng một lượt miễn phí cho ván Rewind kế tiếp. Bạn có thể dùng ngay khi va chạm hoặc trả tiền để giữ lượt cho lần sau trong cùng ván. Dùng quà không tăng giá và không giảm thưởng Paradise. Xem [đối chiếu REA 1.18](docs/rea-1.18.md).
+**Mystery Box** có 20% cơ hội tặng một lượt miễn phí cho ván Rewind kế tiếp. Bạn có thể dùng ngay khi va chạm hoặc trả tiền để giữ lượt cho lần sau trong cùng ván. Dùng quà không tăng giá và không giảm thưởng Paradise.
 
 ## Chướng ngại vật trong Rewind
 
@@ -74,7 +75,7 @@ Một ván mới bắt đầu với giá 5 trái. Các lần trả phí tiếp t
 
 Mua một lần cho mỗi hồ sơ. Nhấn **Buy + Equip** để mua và bật, chọn **Off → Equip** để tắt. Bật lại miễn phí bằng **Equip**. Tên thử thách đang dùng nằm dưới chữ Rewind. Chuyển map hoặc đổi 2D/3D giữ nguyên lựa chọn.
 
-**Options → View → 3D** dùng menu sân tối với đốt vuông, vòng sáng xoay quanh tam giác Play cố định ở giữa, Quests bên trái và Shop bên phải. Xem [đối chiếu đồ họa và giao diện](docs/rea-1.10.md).
+**Options → View → 3D** dùng menu sân tối với đốt vuông, vòng sáng xoay quanh tam giác Play cố định ở giữa, Quests bên trái và Shop bên phải.
 
 ## Arena 100
 
@@ -113,7 +114,7 @@ Mồi thường cộng 1 vào ví dùng chung cho hai chế độ, trừ khi có
 
 Hệ số trên HUD cho biết điểm mỗi mồi thường. Multi Point, Head Start và quà điểm Mystery Box chỉ nhân với hệ số power-up. Phần cộng do hoàn thành nhiệm vụ dành riêng cho mồi thường. Ví dụ khi đã hoàn thành 3 nhiệm vụ và có hệ số power-up 2×, một mồi được 5 điểm, Multi Point được 10 điểm.
 
-Bàn Rewind có ba mồi thường lúc đầu. Sau 20 giây chơi, hai vật phẩm đặc biệt khác nhau xuất hiện trong 7 và 7,5 giây ở cấp cơ bản. Những đợt sau cách nhau 15 giây khi chơi bình thường. Trong 3 giây cuối, biểu tượng và quầng sáng của từng vật phẩm mờ dần rồi sáng lại mỗi giây. Bạn vẫn nhặt được vật phẩm khi nó mờ. Thời hạn trên bàn chỉ giới hạn lúc nhặt. Khi lấp kín bàn, game chuyển sang **Paradise**, giữ nguyên điểm và hệ số rồi thả dần mồi và power-up. Xem [đối chiếu REA 1.16](docs/rea-1.16.md).
+Bàn Rewind có ba mồi thường lúc đầu. Sau 20 giây chơi, hai vật phẩm đặc biệt khác nhau xuất hiện trong 7 và 7,5 giây ở cấp cơ bản. Những đợt sau cách nhau 15 giây khi chơi bình thường. Trong 3 giây cuối, biểu tượng và quầng sáng của từng vật phẩm mờ dần rồi sáng lại mỗi giây. Bạn vẫn nhặt được vật phẩm khi nó mờ. Thời hạn trên bàn chỉ giới hạn lúc nhặt. Khi lấp kín bàn, game chuyển sang **Paradise**, giữ nguyên điểm và hệ số rồi thả dần mồi và power-up.
 
 ### Nhiệm vụ
 
@@ -128,7 +129,7 @@ Chạm cúp hoặc nhấn **Q** ở menu. Hoàn thành cả ba mục tiêu để
 | Ice Floes | Nhặt 1.000 vật phẩm | Va chạm khi đã đi 1.200–1.400 ô trong ván | Nhặt 5 Multi Point trong một ván |
 | Lunar Base | Hút 250 vật phẩm bằng Magnet | Đạt 1.000 điểm trong một ván | Nhặt 15 Score Multiplier |
 
-Khi đã mở hết bản đồ, **Bonus Quests** rút ba mục tiêu khác nhau từ 19 mục tiêu. Hoàn thành cả bộ để nhận bộ mới. Bảng lưu tiến độ khi thoát game, bao gồm thành tích tốt nhất của từng mục tiêu giới hạn trong một ván. Tiền thưởng ngẫu nhiên mỗi hàng nằm trong khoảng hiển thị, từ 6 đến 20 mồi. Xem [đối chiếu REA 1.15](docs/rea-1.15.md).
+Khi đã mở hết bản đồ, **Bonus Quests** rút ba mục tiêu khác nhau từ 19 mục tiêu. Hoàn thành cả bộ để nhận bộ mới. Bảng lưu tiến độ khi thoát game, bao gồm thành tích tốt nhất của từng mục tiêu giới hạn trong một ván. Tiền thưởng ngẫu nhiên mỗi hàng nằm trong khoảng hiển thị, từ 6 đến 20 mồi.
 
 ### Nâng cấp Rewind
 
@@ -158,7 +159,7 @@ Slow Time giảm một nửa tốc độ rồi trả dần về nhịp mới. Th
 
 **Trail Blazer** dọn sân và tạm thu ngắn rắn về 5 ô. Trong 20 giây, tìm chấm sáng có mũi tên rồi đi theo chỉ dẫn. Khi vào đường, đồng hồ dừng và rắn chậm theo cấp nâng cấp. Hoàn thành để nhận mồi. Đi sai sau khi vào đường, hết thời gian tìm điểm đầu hoặc tua ngược sẽ kết thúc thử thách. Mồi xuất hiện trở lại và rắn dài dần đến mục tiêu trước đó. Mỗi hồ sơ lưu số đường đã hoàn thành.
 
-Xem [đối chiếu từng power-up với APK](docs/rea-powerups.md). Kiểm thử `tests/power-logic.mjs` dùng Clang hỗ trợ Wasm, cấu hình qua `WASM_CLANG` nếu cần.
+Kiểm thử `tests/power-logic.mjs` dùng Clang hỗ trợ Wasm, cấu hình qua `WASM_CLANG` nếu cần.
 
 Bán kính nam châm cũng tăng theo cấp, từ khoảng 2,24 ô lên 4 ô.
 
@@ -212,9 +213,9 @@ Trong 2D, chủ đề đổi nền, màu giao diện, rắn mặc định và m�
 
 Chạm bánh răng hoặc nhấn **O** ở menu, trong ván hay khi tạm dừng để mở **Options**. Game dừng trong lúc chỉnh. Chọn **Done** hoặc nhấn Esc để quay lại. **Music** và **SFX** có công tắc và thanh âm lượng riêng từ 0 đến 100%. Mặc định 70% cho cả hai. Chạm tên bài dưới Music để chọn trong 12 bài. Nếu đang tắt nhạc, lựa chọn có hiệu lực khi bật lại. **M** bật hoặc tắt toàn bộ âm thanh. Dùng phím lên/xuống để chọn dòng, trái/phải để chỉnh, Enter để xác nhận. Các tùy chọn âm thanh được lưu cùng tiến độ.
 
-Web phát sau lần chạm hoặc nhấn phím đầu tiên, cần trình duyệt hỗ trợ Vorbis. Windows và Android dùng SDL2 và stb_vorbis. Nhạc và 47 mẫu âm thanh trong bản 1.4 lấy từ APK người dùng cung cấp. Xem [đối chiếu REA](docs/effects.md) và [danh sách âm thanh](scripts/audio.csv). Dùng Python 3 chạy `python scripts/audio.py <đường-dẫn-APK>` nếu cần tạo lại các tệp âm thanh.
+Web phát sau lần chạm hoặc nhấn phím đầu tiên, cần trình duyệt hỗ trợ Vorbis. Windows và Android dùng SDL2 và stb_vorbis. Nhạc và 47 mẫu âm thanh trong bản 1.4 lấy từ APK người dùng cung cấp. Xem [danh sách âm thanh](scripts/audio.csv). Dùng Python 3 chạy `python scripts/audio.py <đường-dẫn-APK>` nếu cần tạo lại các tệp âm thanh.
 
-Bản 1.5 tham khảo cách phân lớp nền, raster LED/LCD, quầng sáng vật phẩm, hoạt ảnh khóa và hạt ở đuôi rắn trong [báo cáo REA](docs/rea-visuals.md). Vệt sáng xuất hiện khi dùng Star Voyage hoặc Lunar Base. Bản 1.7 dùng thêm sprite mồi, thân rắn và viền tường từ APK đã cung cấp. Tệp nén `scripts/rewind.rgba.z` cho phép build lại mà không cần APK. Có thể tra tọa độ spritemap của APK trong [bảng kiểm kê](docs/rea-visuals.csv).
+Vệt sáng xuất hiện khi dùng Star Voyage hoặc Lunar Base. Bản 1.7 dùng thêm sprite mồi, thân rắn và viền tường từ APK đã cung cấp. Tệp nén `scripts/rewind.rgba.z` cho phép build lại mà không cần APK.
 
 ## Mã nguồn và build
 
@@ -247,4 +248,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/native.ps1
 
 Để thử chuyển API trên Web, cài Chrome và `playwright-core` trong dự án, rồi chạy `node tests/players-web.mjs` và `node tests/renderers.mjs` sau khi tạo bản offline. Trên Windows, chạy `dist/windows/PocketSnake.exe --smoke` và `dist/windows/PocketSnake.exe --smoke-gpu` để kiểm tra cả hai đường vẽ.
 
-Tham khảo [phân tích REA](docs/rea.md), [đồ họa game mẫu](docs/graphics.md) và [các cạnh gọi](docs/calls.json). Gói mã nguồn gồm phần âm thanh đã nhập và bộ giải mã stb_vorbis kèm giấy phép. Gói không chứa DLL hay XNB gốc, khóa ký, cache build, SDL và wasm3. Bản cài native kèm thư viện cần thiết và giấy phép của chúng.
+Gói mã nguồn gồm phần âm thanh đã nhập và bộ giải mã stb_vorbis kèm giấy phép. Gói không chứa DLL hay XNB gốc, khóa ký, cache build, SDL và wasm3. Bản cài native kèm thư viện cần thiết và giấy phép của chúng.
