@@ -121,6 +121,7 @@ static int binding(SDL_Keycode k,int screen,bool editing){
         case SDLK_m:return 8;
         case SDLK_b:return 11;
         case SDLK_h:return 12;
+        case SDLK_c:return 83;
         case SDLK_q:return 22;
         case SDLK_l:return 23;
         case SDLK_o:return 33;

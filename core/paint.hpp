@@ -355,7 +355,24 @@ void help(){
         icon(12+i,CX-83+i*61,CY+72,13);
         text(i==0?"MAGNET":i==1?"2X":"SLOW",CX-56+i*61,CY+72,1);
     }
-    button(Return,CX,CY+97,123,21,"GOT IT",true);
+    button(ShowCredits,CX-46,CY+97,86,21,"CREDITS / C",false,-1,1.05f);
+    button(Return,CX+46,CY+97,86,21,"GOT IT",true);
+}
+void credits(){
+    int x=CX,y=CY;
+    frameBox(x-104,y-104,208,208,panel,edgeColor);
+    text("CREDITS",x,y-84,1.85f,accent);
+
+    cut(x-89,y-65,178,42,ink);
+    text("POCKET SNAKE BY",x,y-54,1.05f,lavender);
+    text("QUAN VU",x,y-37,1.75f);
+
+    text("SPECIAL THANKS",x,y-11,1.18f,accent);
+    text("SNAKE REWIND",x,y+6,1.03f,lavender);
+    text("RUMILUS DESIGN / TANELI ARMANTO",x,y+20,.91f);
+    text("SLITHER.IO",x,y+39,1.03f,lavender);
+    text("STEVE HOWSE",x,y+53,1.24f);
+    button(Guide,x,y+79,116,21,"BACK",true);
 }
 void sparkle(float x,float y,float z){
     for(auto &s:sparks)if(s.age>0){
@@ -750,7 +767,7 @@ void paint(){
     pitchCos=save.mode?.82f:1.f;
     if(screen==Home&&save.threeD){menu3d::home();return;}
     if(!save.threeD)landscape();
-    else if(screen==Options||screen==Players||screen==Help||screen==Missions||screen==Standings||screen==Shop)
+    else if(screen==Options||screen==Players||screen==Help||screen==Credits||screen==Missions||screen==Standings||screen==Shop)
         menu3d::backdrop();
     if(screen==Home){home();return;}
     if(screen==Players){users::popup();return;}
@@ -758,6 +775,7 @@ void paint(){
     if(screen==Standings){standings();return;}
     if(screen==Shop){shop();return;}
     if(screen==Help){help();return;}
+    if(screen==Credits){credits();return;}
     if(screen==Missions){missions();return;}
     if(save.threeD){
         Vec p=view.local(0,0);

@@ -177,7 +177,7 @@ async function start(){
   }
   window.addEventListener('pagehide',persist);
   const keys={ArrowUp:1,KeyW:1,ArrowRight:2,KeyD:2,ArrowDown:3,KeyS:3,ArrowLeft:4,KeyA:4,
-    Enter:5,Escape:6,Space:7,KeyM:8,KeyB:11,KeyH:12,KeyQ:22,KeyL:23,KeyO:33,KeyP:62};
+    Enter:5,Escape:6,Space:7,KeyM:8,KeyB:11,KeyH:12,KeyQ:22,KeyL:23,KeyO:33,KeyP:62,KeyC:83};
   window.onkeydown=window.onkeyup=e=>{
     if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
     if(g.state(20)){

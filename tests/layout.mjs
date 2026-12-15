@@ -40,7 +40,7 @@ function draw(width,height,left=0,top=0,right=0,bottom=0){
     assert.equal(bg.sw,-31,'3D uses the procedural display background');
     assert(Math.abs(bg.w*width/bg.u-bg.h*height/bg.v)<.01,'3D display aspect');
   }
-  if(save[42]&&[0,1,2,9,10,11,12].includes(g.state())){
+  if(save[42]&&[0,1,2,9,10,11,12,13].includes(g.state())){
     // Procedural 3D menu grid fills the actual viewport, with square cells.
     assert(Math.abs(bg.w-1)<.0001&&Math.abs(bg.h-1)<.0001);
     const xs=quads.filter(q=>q.h>=.999&&q.w<.01);
@@ -59,6 +59,8 @@ for(const dims of cases)for(const theme of [2,3,4,5,6]){
   g.init(27);
   save[42]=1;
   const home3d=draw(...dims);
+  g.key(12);g.key(83);assert.equal(g.state(),13);draw(...dims);
+  g.key(6);assert.equal(g.state(),2);g.key(6);
   g.key(33);draw(...dims);g.key(6);g.key(11);
   for(let i=0;i<8;i++){draw(...dims);g.key(2);}
   g.key(6);
@@ -71,6 +73,8 @@ for(const dims of cases)for(const theme of [2,3,4,5,6]){
   g.key(32);draw(...dims);g.key(6);g.key(6);
   const help=menu.find(q=>q.u===608&&q.v===392);
   tap(help);assert.equal(g.state(),2);draw(...dims);
+  g.key(83);assert.equal(g.state(),13);draw(...dims);
+  g.key(5);assert.equal(g.state(),2);
   g.key(6);
   // Immediately tapping a different screen must not use the old help panel's hitboxes.
   tap(menu.find(q=>q.u===560&&q.v===392));

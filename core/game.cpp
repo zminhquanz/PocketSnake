@@ -27,12 +27,12 @@ int randomN(int n){
     seed^=seed<<13; seed^=seed>>17; seed^=seed<<5;
     return int(seed%unsigned(n));
 }
-enum Screen {Home,Shop,Help,Ready,Playing,Pause,Dead,Reversing,Won,Missions,Standings,Options,Players};
+enum Screen {Home,Shop,Help,Ready,Playing,Pause,Dead,Reversing,Won,Missions,Standings,Options,Players,Credits};
 enum Action {Up=1,Right,Down,Left,Enter,Back,Special,Sound,Start,Mode,Store,Guide,
     Return,Prev,Next,Purchase,Tab,Restart,Resume,PauseGame,Leave,Goals,Scores,Easy,Medium,Hard,
     Classic,Smooth,ShowThemes,ShowMaps,ShowPowers,SongList,OpenOptions,ShowSkins,
     MusicSwitch,SfxSwitch,MusicVolume,SfxVolume,View2D,View3D,PickTrack,UseGL=60,UseGPU,
-    OpenPlayers,NewUser,EditUser,DeleteUser,ConfirmDelete,EraseChar,ShowObstacles,PickUser=70,PrevOrientation=78,NextOrientation,PayRewind,PrevTheme,NextTheme,NameChar=100};
+    OpenPlayers,NewUser,EditUser,DeleteUser,ConfirmDelete,EraseChar,ShowObstacles,PickUser=70,PrevOrientation=78,NextOrientation,PayRewind,PrevTheme,NextTheme,ShowCredits,NameChar=100};
 enum Item {Plain,Magnet,Double,Slow,MultiPoint,HeadStart,Mystery,Trail,SuperSize,Bomb,Paradise,Pollen,Helmet,Plasma};
 constexpr int powerCount=Plasma;
 struct Save{
@@ -341,7 +341,14 @@ void action(int a){
             cue(SStashfruit);
         }
         break;
-    case Missions:case Help:if(a==Enter||a==Back)screen=Home;break;
+    case Missions:if(a==Enter||a==Back)screen=Home;break;
+    case Help:
+        if(a==ShowCredits)screen=Credits;
+        else if(a==Enter||a==Back)screen=Home;
+        break;
+    case Credits:
+        if(a==Guide||a==Enter||a==Back)screen=Help;
+        break;
     case Pause:if(a==Back||a==Enter||a==Resume)screen=Ready;
         else if(a==Restart)begin();
         break;

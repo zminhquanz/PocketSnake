@@ -12,6 +12,14 @@ Game rắn săn mồi ngoại tuyến. Một mô-đun WebAssembly chạy luật 
 | Windows x64 | Mở `dist/windows/PocketSnake.exe`. Nếu dùng ZIP, giải nén cả thư mục trước. Cần driver hỗ trợ OpenGL 3.3. |
 | Android | Dùng `dist/PocketSnake.apk` cho ARM64, Android 6.0 trở lên và OpenGL ES 3.0. Đây là bản thử ký bằng khóa debug cục bộ. |
 
+## Credits
+
+**Quan Vu** phát triển Pocket Snake.
+
+Cảm ơn **Rumilus Design** và **Taneli Armanto** vì **Snake Rewind**, nguồn cảm hứng cho chế độ Rewind. Cảm ơn **Steve Howse** vì **Slither.io**, nguồn cảm hứng cho chế độ Arena.
+
+Để xem lời cảm ơn trong game, chọn **? → Credits** hoặc nhấn **H**, sau đó nhấn **C**.
+
 ## Theme 3D
 
 Chọn **Options → View → 3D**. Dòng **3D Theme** cho phép chuyển qua các theme đã mở bằng hai mũi tên. **Default** tự lấy giao diện của map đang trang bị, kể cả khi bạn đổi map sau đó. Chọn tên cụ thể để giữ giao diện cố định. Ví dụ, bạn có thể dùng menu và HUD Blue LED khi chơi trên sân Star Dust.
