@@ -19,8 +19,27 @@ function effects(context,data){
   return clips;
 }
 
+export function musicTracks(data){
+  if(data.byteLength<108)throw Error('Incomplete music pack');
+  const view=new DataView(data);
+  if(view.getUint32(0,true)!==0x504d5350||view.getUint32(4,true)!==1||
+     view.getUint32(8,true)!==12)throw Error('Invalid music pack');
+  const tracks=[];
+  let expected=108;
+  for(let i=0;i<12;i++){
+    const offset=view.getUint32(12+i*8,true),size=view.getUint32(16+i*8,true);
+    if(offset!==expected||size<4||size>data.byteLength-offset||
+       view.getUint32(offset,false)!==0x4f676753)throw Error('Invalid music track');
+    tracks.push(new Uint8Array(data,offset,size));
+    expected+=size;
+  }
+  if(expected!==data.byteLength)throw Error('Invalid music pack length');
+  return tracks;
+}
+
 export function gameAudio(fetchAsset,create=()=>new AudioContext()){
   let context,clips,music,track=0,hidden=false,loading=false;
+  let musicBank;
   let musicGain,fxGain,musicLevel,fxLevel;
   const active=new Set(),pending=[];
   const report=e=>console.warn('Audio unavailable',e);
@@ -57,9 +76,14 @@ export function gameAudio(fetchAsset,create=()=>new AudioContext()){
     loading=true;
     const id=track;
     try{
-      const bytes=await fetchAsset('audio'+String.fromCharCode(96+id)+'.ogg',true);
+      if(!musicBank){
+        musicBank=fetchAsset('music.bin',true).then(musicTracks).catch(error=>{
+          musicBank=null;throw error;
+        });
+      }
+      const tracks=await musicBank;
       if(track!==id)return;
-      const buffer=await context.decodeAudioData(bytes);
+      const buffer=await context.decodeAudioData(tracks[id-1].slice().buffer);
       if(track===id)music=play(buffer,true);
     }catch(e){report(e)}
     finally{

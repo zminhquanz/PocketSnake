@@ -1,5 +1,6 @@
 // Compile as C++17 with native/audio_mixer.cpp and run from the repository root.
 #include "../native/audio.h"
+#include "../native/music_pack.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -10,6 +11,12 @@
 static std::string read(const std::string& name){
     std::ifstream f("web/"+name,std::ios::binary);
     return {std::istreambuf_iterator<char>(f),{}};
+}
+static std::string track(int id){
+    static const auto pack=read("music.bin");
+    MusicRange range;
+    assert(musicRange(pack.data(),pack.size(),pack.size(),id,range));
+    return pack.substr(range.offset,range.size);
 }
 static void checkLevels(){
     AudioMixer mixer,reference;
@@ -30,7 +37,7 @@ static void checkLevels(){
     };
     for(auto m:{&mixer,&reference}){
         assert(m->loadEffects(read("audio.bin")));
-        assert(m->music(read("audioa.ogg")));
+        assert(m->music(track(1)));
     }
     // Both decoders must advance in sync, including through a zero-volume block.
     for(int level:{70,35,0,100}){
@@ -57,6 +64,12 @@ static void checkLevels(){
     assert(compare(100));
 }
 int main(){
+    const auto pack=read("music.bin");
+    MusicRange range;
+    assert(!musicRange(pack.data(),100,pack.size(),1,range));
+    assert(!musicRange(pack.data(),pack.size(),pack.size()-1,1,range));
+    assert(!musicRange(pack.data(),pack.size(),pack.size(),0,range));
+    assert(!musicRange(pack.data(),pack.size(),pack.size(),13,range));
     checkLevels();
     AudioMixer mixer;
     float out[1024];
@@ -89,7 +102,7 @@ int main(){
     assert(!audible());
     const int frames[]={5122944,8297856,5240448,4515575,5079703,6773098,5531816,4779865,10085935,1421435,2309237,3388032};
     for(int i=0;i<12;i++){
-        assert(mixer.music(read(std::string("audio")+char('a'+i)+".ogg")));
+        assert(mixer.music(track(i+1)));
         bool heard=false,looped=false;
         for(int j=0;j<frames[i]+44100;j+=512){
             if(audible()){

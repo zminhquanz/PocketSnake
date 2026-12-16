@@ -2,6 +2,8 @@
 #include "gpu.h"
 #include <functional>
 #include "audio.h"
+#include "music_pack.h"
+#include <memory>
 #include "wasm3.h"
 #include <algorithm>
 #include <cmath>
@@ -52,6 +54,23 @@ static std::string asset(const char* name){
     char* bytes=(char*)SDL_LoadFile((base+name).c_str(),&n);
     if(!bytes)throw std::runtime_error(std::string(name)+" "+SDL_GetError());
     std::string s(bytes,n);SDL_free(bytes);return s;
+}
+static std::string musicAsset(int id){
+    std::unique_ptr<SDL_RWops,decltype(&SDL_RWclose)> file(
+        SDL_RWFromFile((base+"music.bin").c_str(),"rb"),SDL_RWclose);
+    if(!file)throw std::runtime_error("Cannot open music.bin");
+    char header[musicHeaderSize];
+    Sint64 size=SDL_RWsize(file.get());
+    MusicRange range;
+    if(size<0||SDL_RWread(file.get(),header,1,sizeof header)!=sizeof header||
+       !musicRange(header,sizeof header,uint64_t(size),id,range))
+        throw std::runtime_error("Invalid music pack");
+    std::string data(range.size,'\0');
+    if(SDL_RWseek(file.get(),range.offset,RW_SEEK_SET)!=range.offset||
+       SDL_RWread(file.get(),data.data(),1,data.size())!=data.size()||
+       data.compare(0,4,"OggS"))
+        throw std::runtime_error("Cannot read music track");
+    return data;
 }
 static void check(M3Result r){if(r)throw std::runtime_error(r);}
 struct Game {
@@ -171,11 +190,7 @@ struct Audio {
         }
         if(dev&&id!=track){
             std::string data;
-            if(id){
-                char name[]="audioa.ogg";
-                name[5]=char('a'+id-1);
-                data=asset(name);
-            }
+            if(id)data=musicAsset(id);
             SDL_LockAudioDevice(dev);
             if(id)mixer.music(std::move(data));
             else mixer.stopMusic();

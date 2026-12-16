@@ -2,14 +2,28 @@ import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {test} from 'node:test';
+import {musicTracks} from '../web/audio.js';
 
 const file=name=>new URL('../web/'+name,import.meta.url);
 const hash=data=>createHash('sha256').update(data).digest('hex');
 test('all 47 effects and 12 tracks are lossless and in ABI order',()=>{
   assert.ok(existsSync(file('audio.bin')),'missing PCM bank');
   assert.equal(hash(readFileSync(file('audio.bin'))),'835fbba88138db7adc4b47c974c5e442a2b7da16913184b95a5ab033b67c5265');
-  const tracks=[...'abcdefghijkl'].map(c=>readFileSync(file('audio'+c+'.ogg')));
+  const pack=readFileSync(file('music.bin'));
+  const tracks=musicTracks(pack.buffer.slice(pack.byteOffset,pack.byteOffset+pack.byteLength));
   assert.equal(hash(Buffer.concat(tracks)),'19f8e80b2bae1328814b6fb6e28eeb715b1d173e6a7c95f5083b38bc923a6d26');
+});
+test('music pack rejects damaged headers, offsets and lengths',()=>{
+  const pack=readFileSync(file('music.bin'));
+  const parse=bytes=>musicTracks(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
+  for(const at of [0,4,8,12,16,20]){
+    const damaged=Buffer.from(pack);
+    damaged[at]^=255;
+    assert.throws(()=>parse(damaged));
+  }
+  assert.throws(()=>parse(pack.subarray(0,100)));
+  assert.throws(()=>parse(pack.subarray(0,pack.length-1)));
+  assert.throws(()=>parse(Buffer.concat([pack,Buffer.alloc(1)])));
 });
 async function setup(){
   assert.ok(existsSync(file('audio.js')),'missing web mixer');
@@ -94,7 +108,7 @@ test('live levels preserve the track and apply to active effects independently',
   assert.ok(playing.has(music));
   assert.ok(Math.abs(gain(music)-.2)<1e-6);
   assert.equal(events.length,0);
-  assert.equal(loaded.filter(s=>s==='audioa.ogg').length,1);
+  assert.equal(loaded.filter(s=>s==='music.bin').length,1);
   state[15]=70;
   events.push(2);
   mixer.frame(g);

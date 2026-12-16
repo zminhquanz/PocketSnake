@@ -10,7 +10,7 @@ Append `-Platform Windows` or `-Platform Android` for a single target. Running t
 
 ## Inputs and tools
 
-- Provide the native sources and third-party decoder in `native/`, plus `web/game.wasm`, `web/atlas.bin`, `web/scene.vert`, `web/scene.frag`, `web/scene.wgsl`, `web/audio.bin` and the twelve OGG files from `audioa.ogg` through `audiol.ogg`.
+- Provide the native sources and third-party decoder in `native/`, plus `web/game.wasm`, `web/atlas.bin`, `web/scene.vert`, `web/scene.frag`, `web/scene.wgsl`, `web/audio.bin` and `web/music.bin`. The music pack contains twelve OGG tracks. Native hosts read only the selected track.
 - Install VS 18 Community in its default location with x64 C++ tools, Windows SDK, CMake and Ninja. Use Windows `curl.exe` and `tar.exe` for missing dependencies.
 - Android uses `C:\Program Files (x86)\Android\android-sdk` with platform android-36 and build-tools 36.0.0. Set `JAVA_HOME` to the JDK root. Tested with JDK 25.
 - The script uses `.work/SDL-release-2.32.10`, `.work/wasm3-0.5.0` and, for Android, `.work/android-ndk-r27d`. Missing trees are extracted from SHA-256 checked archives in `.work` or downloaded if needed. Pre-extracted trees are trusted.

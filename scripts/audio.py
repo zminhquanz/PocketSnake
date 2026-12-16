@@ -1,5 +1,5 @@
 """Run python scripts/audio.py path/to/Snake+Rewind_1.1.0.1_APKPure.apk
-Rebuilds web/audio.bin and web/audio[a-l].ogg from the supplied archive.
+Rebuilds web/audio.bin and web/music.bin from the supplied archive.
 Only Python 3's standard library is needed. No APK code is loaded.
 """
 import hashlib
@@ -7,6 +7,7 @@ from pathlib import Path
 import struct
 import sys
 import zipfile
+from music import pack_music
 
 APK_SHA256 = '26e5d4fa862fa147b90d87b1538c95f5874ad8c72a85941b841e2e2ce0e7bd94'
 ROOT = 'assets/Android/Assets/Content/Sounds/'
@@ -65,13 +66,13 @@ def main(path):
                 rate, ch, frames = struct.unpack_from('<III', record)
                 rows.append(f'SFX,{i},{Path(name).stem},audio.bin,{rate},{ch},{frames/rate:.3f}')
             (WEB / 'audio.bin').write_bytes(bank)
-            # Alphabetic aliases also work with the development server's filename filter.
+            tracks = []
             for i, name in enumerate(music, 1):
-                out = WEB / ('audio' + chr(96 + i) + '.ogg')
                 data = apk.read(name)
                 rate, ch, frames = vorbis_info(data)
-                out.write_bytes(data)
-                rows.append(f'Music,{i},{Path(name).stem},{out.name},{rate},{ch},{frames/rate:.3f}')
+                tracks.append(data)
+                rows.append(f'Music,{i},{Path(name).stem},music.bin,{rate},{ch},{frames/rate:.3f}')
+            (WEB / 'music.bin').write_bytes(pack_music(tracks))
             manifest = '\n'.join(rows) + '\n'
             Path(__file__).with_suffix('.csv').write_bytes(manifest.encode('ascii'))
             print(manifest, end='')

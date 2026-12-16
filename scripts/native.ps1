@@ -44,6 +44,11 @@ function Copy-GameFiles($Destination) {
     foreach ($file in $assets) {
         Copy-Item -LiteralPath "$web\$file" -Destination "$Destination\$file" -Force
     }
+    # Remove only the twelve obsolete music aliases from previous builds.
+    foreach ($letter in 'abcdefghijkl'.ToCharArray()) {
+        $legacy = Join-Path $Destination "audio$letter.ogg"
+        if (Test-Path -LiteralPath $legacy) { Remove-Item -LiteralPath $legacy }
+    }
     Copy-Item -LiteralPath "$sdl\LICENSE.txt" -Destination "$Destination\licenses\SDL2.txt" -Force
     Copy-Item -LiteralPath "$sdl\src\hidapi\LICENSE-orig.txt" -Destination "$Destination\licenses\HIDAPI.txt" -Force
     Copy-Item -LiteralPath "$sdl\src\video\yuv2rgb\LICENSE" -Destination "$Destination\licenses\yuv2rgb.txt" -Force
@@ -69,8 +74,7 @@ if ($Scratch) {
 }
 $assets = 'game.wasm', 'atlas.bin', 'scene.vert', 'scene.frag', 'scene.wgsl'
 if (!$Scratch -or (Test-Path -LiteralPath "$web\audio.bin")) {
-    $assets += 'audio.bin'
-    foreach ($letter in 'abcdefghijkl'.ToCharArray()) { $assets += "audio$letter.ogg" }
+    $assets += 'audio.bin', 'music.bin'
 }
 Require-File $main
 foreach ($file in $assets) { Require-File "$web\$file" }

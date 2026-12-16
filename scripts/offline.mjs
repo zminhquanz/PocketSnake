@@ -1,11 +1,10 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 const asset=file=>readFileSync(new URL('../web/'+file,import.meta.url));
-const names=['game.wasm','atlas.bin','scene.wgsl','scene.frag','scene.vert','audio.bin',
-  ...[...'abcdefghijkl'].map(c=>'audio'+c+'.ogg')];
+const names=['game.wasm','atlas.bin','scene.wgsl','scene.frag','scene.vert','audio.bin','music.bin'];
 const store=Object.fromEntries(names.map(n=>[n,gzipSync(asset(n)).toString('base64')]));
 const source=asset('game.js').toString().replace("import {gameAudio} from './audio.js';",
-  ()=>asset('audio.js').toString().replace('export function gameAudio','function gameAudio'));
+  ()=>asset('audio.js').toString().replaceAll('export function ','function '));
 const loader=`
 const embedded=${JSON.stringify(store)};
 async function fetchAsset(name,binary=false){
