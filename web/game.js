@@ -134,9 +134,16 @@ async function glRenderer(atlas,target=canvas,lost=()=>{}){
 
 async function start(){
   const audio=gameAudio(fetchAsset);
+  let requestedStorage=false;
   // Register before loading assets so the first gesture can unlock Web Audio.
   const unlockAudio=e=>{
-    if(e.isTrusted&&!e.repeat&&!document.hidden)audio.unlock();
+    if(!e.isTrusted||e.repeat||document.hidden)return;
+    audio.unlock();
+    // Profiles remain in localStorage even if durable storage isn't granted.
+    if(!requestedStorage&&location.protocol!=='file:'){
+      requestedStorage=true;
+      navigator.storage?.persist?.().catch(()=>{});
+    }
   };
   window.addEventListener('keydown',unlockAudio,true);
   window.addEventListener('pointerup',unlockAudio,true);
@@ -158,8 +165,8 @@ async function start(){
   audio.unlock();
   audio.frame(g);
   let retry=0;
-  function persist(){
-    if(Date.now()<retry)return;
+  function persist(force=false){
+    if(!force&&Date.now()<retry)return;
     g.playersData();
     let i=0;
     while(i<save.length&&prior[i]===save[i])i++;
@@ -175,7 +182,7 @@ async function start(){
       retry=Date.now()+2000;g.storageError(1);
     }
   }
-  window.addEventListener('pagehide',persist);
+  window.addEventListener('pagehide',()=>persist(true));
   const keys={ArrowUp:1,KeyW:1,ArrowRight:2,KeyD:2,ArrowDown:3,KeyS:3,ArrowLeft:4,KeyA:4,
     Enter:5,Escape:6,Space:7,KeyM:8,KeyB:11,KeyH:12,KeyQ:22,KeyL:23,KeyO:33,KeyP:62,KeyC:83};
   window.onkeydown=window.onkeyup=e=>{
@@ -196,11 +203,11 @@ async function start(){
     e.preventDefault();if(e.repeat)return;
     g.key(keys[e.code]*(e.type==='keydown'?1:-1));
   };
-  window.onblur=()=>{audio.background(true);g.key(20)};
+  window.onblur=()=>{audio.background(true);g.key(20);persist(true)};
   window.onfocus=()=>audio.background(document.hidden);
   document.onvisibilitychange=()=>{
     audio.background(document.hidden);
-    if(document.hidden){g.key(20);persist();}
+    if(document.hidden){g.key(20);persist(true);}
   };
   function pointer(e){
     let type=e.type==='pointerdown'?0:e.type==='pointermove'?1:2;
@@ -251,7 +258,8 @@ async function start(){
   const first=preferred===1?1:2;
   try{await activate(first)}
   catch{await activate(3-first,false,preferred?first:0)}
-  message.hidden=true;
+  // A cached pre-splash module can still load during a Pages rollout.
+  g.launch?.(Math.round(performance.now()));
   const fatal=e=>{message.textContent=e.message;message.hidden=false;console.error(e)};
   function recover(){
     activate(3-active,false,active).catch(()=>activate(active)).then(()=>requestAnimationFrame(loop)).catch(fatal);
@@ -272,6 +280,7 @@ async function start(){
     }
     const n=g.frame(Math.round(t-last),w,h);last=t;
     render(new Uint8Array(g.memory.buffer,g.buffer(),n*48),n);
+    if(!message.hidden)message.hidden=true;
     const request=g.state(18);
     if(request)activate(request,true).catch(fatal);
     audio.frame(g);

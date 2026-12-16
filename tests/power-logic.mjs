@@ -220,8 +220,7 @@ check('Repeated meals and Trail shrink advance the tail between head steps',()=>
 check('No 1X indicator at the default rate',()=>{
  const g=start(),n=g.frame(0,1120,700);
  const data=new Float32Array(g.memory.buffer,g.buffer(),12*n);
- const x=512+23*6;
- for(let i=0;i<n;i++)assert(!(data[i*12+4]===x&&data[i*12+5]===376&&data[i*12+1]<.15));
+ for(let i=0;i<n;i++)assert(!(data[i*12+4]===832&&data[i*12+5]===256&&data[i*12+1]<.15));
 });
 check('HUD shows actual rate above the board in both views, no countdown',()=>{
  for(const dim of [0,1])for(let lv=1;lv<=5;lv++){
@@ -231,9 +230,13 @@ check('HUD shows actual rate above the board in both views, no countdown',()=>{
   const n=g.frame(0,1120,700);
   const data=new Float32Array(g.memory.buffer,g.buffer(),12*n);
   const quads=Array.from({length:n},(_,i)=>data.slice(12*i,12*i+12));
-  const hud=quads.filter(r=>r[5]===376&&r[1]<.15&&r[11]===1&&r[0]>.36&&r[0]<.5)
+  const hud=quads.filter(r=>r[5]===376&&r[1]<.15&&r[11]===1&&r[0]<.27)
     .map(r=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[(r[4]-512)/6]).join('');
-  assert.equal(hud,(lv+4)+'X');
+  assert.equal(hud,'0'+(lv+4),'badge beside fruit count');
+  assert(quads.some(r=>r[4]===832&&r[5]===256&&r[0]<.27&&r[1]<.15),'pixel multiplier icon');
+  const score=quads.filter(r=>r[5]===376&&r[1]<.15&&r[11]===1&&r[0]>.36&&r[0]<.64);
+  assert.equal(score.length,1);
+  assert(Math.abs(score[0][0]+score[0][2]/2-.5)<.001);
   assert(!quads.some(r=>r[5]===392&&r[4]===512+13*16&&r[1]>.8));
   g.p[28]=2;g.place(5);g.stepCell(2);assert.equal(g.state(1),150*(lv+1));
   g.init(55);g.key(9);assert.equal(g.state(26),lv+3);

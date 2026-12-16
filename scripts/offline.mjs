@@ -17,6 +17,7 @@ async function fetchAsset(name,binary=false){
 `;
 const js=source.slice(0,source.indexOf('const fetchAsset'))+loader+source.slice(source.indexOf('function distortionIndex'));
 const html=asset('index.html').toString()
+  .replace('src="logo.png"','src="data:image/png;base64,'+asset('logo.png').toString('base64')+'"')
   .replace('href="icon.svg"','href="data:image/svg+xml;base64,'+asset('icon.svg').toString('base64')+'"')
   .replace('<script type="module" src="game.js"></script>',()=>'<script type="module">'+js+'</script>');
 mkdirSync(new URL('../dist/',import.meta.url),{recursive:true});

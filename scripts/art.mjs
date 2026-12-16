@@ -143,7 +143,7 @@ const icons=[
 '...www...www/...www...www/...www...www/...www...www/...www...www/...www...www/...www...www/...www...www/...www...www/...www...www/...www...www',
 '......www/.....wwwww/....wwwwwww/...wwwwwwwww/..wwwwwwwwwww/.wwwwwwwwwwwww/...wwwwwwwww/...www...www/...www...www/...www...www/...www...www',
 '..www.....www/..www.....www/..rrr.....rrr/..rrr.....rrr/..rrr.....rrr/..rrr.....rrr/..rrr.....rrr/..rrr.....rrr/...rrr...rrr/....rrrrrrr/.....rrrrr',
-'......yy/......yy/.....yyyy/.....yyyy/.yyyyyyyyyyyy/..yyyyyyyyyy/...yyyyyyyy/....yyyyyy/....yyyyyy/...yyyyyyyy/...yyy..yyy/...yy....yy',
+'.............../..yyyy....yyyy/..yyyy....yyyy/..yyyy....yyyy/..yyyy....yyyy/......yyyy/......yyyy/......yyyy/......yyyy/..yyyy....yyyy/..yyyy....yyyy/..yyyy....yyyy/..yyyy....yyyy',
 '.....ttttt/...ttwwwwttt/..ttwww.wwttt/.ttwww..wwwttt/.twwww..wwwwtt/.twwww..wwwwtt/.twwww....wwtt/.twwwwwwwwwwtt/.ttwwwwwwwwttt/..tttwwwwwttt/...ttttttttt/.....ttttt',
 '......ww/......ww/......ww/.....wwww/....wwwwww/..wwwwwwwwww/....wwwwww/.....wwww/......ww/......ww/......ww',
 // Crystal, cherries, goldfish and a comet.
@@ -226,6 +226,21 @@ function chunk(type,data){
  const body=Buffer.concat([Buffer.from(type),data]);
  return Buffer.concat([be32(data.length),body,be32(crc32(body))]);
 }
+// Same atlas placements as the native splash, available before Wasm loads.
+const splash=Buffer.alloc((240*4+1)*108);
+function stampLogo(u,v,w,h,x,y,width,height){
+ for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+   const src=((v+Math.floor((j+.5)*h/height))*1024+u+Math.floor((i+.5)*w/width))*4;
+   if(pixels[src+3])splash.set(pixels.subarray(src,src+4),(y+j)*961+1+(x+i)*4);
+ }
+}
+stampLogo(512,256,228,106,0,2,228,106);
+stampLogo(512,416,27,29,201,0,39,42);
+stampLogo(512,392,16,16,2,13,24,24);
+writeFileSync(new URL('../web/logo.png',import.meta.url),Buffer.concat([
+ Buffer.from('89504e470d0a1a0a','hex'),
+ chunk('IHDR',Buffer.concat([be32(240),be32(108),Buffer.from([8,6,0,0,0])])),
+ chunk('IDAT',deflateSync(splash)),chunk('IEND',Buffer.alloc(0))]));
 const rows=[];
 for(let y=0;y<256;y++){
  const row=Buffer.alloc(1025);

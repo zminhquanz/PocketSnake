@@ -172,6 +172,7 @@ bool steering;
 #include "options.hpp"
 #include "players.hpp"
 #include "paint.hpp"
+#include "presentation.hpp"
 void begin(){
     freeRewind=false;
     sessionScore=eaten=bonus=shake=boost=toast=held=remainder=0;
@@ -361,6 +362,7 @@ void action(int a){
     }
 }
 API(key) void key(int a){
+    if(a>0&&a!=PauseGame)presentation::skipLogo();
     if(a>0)action(a);
     else if(a==-Special)boost=0;
     else if(a>=-4&&a<0)held&=~(1<<(-a));
@@ -373,8 +375,13 @@ API(pointer) void pointer(int type,float x,float y){
         options::slide(p.x,type==2);return;
     }
     if(type==0){
+        presentation::skipLogo();
         // Keyboard and touch events can both arrive between two rendered frames.
-        if(screen!=paintedScreen||save.mode!=paintedMode||screen==Shop||screen==Options||screen==Players)paint();
+        if(!nHits||screen!=paintedScreen||save.mode!=paintedMode||screen==Shop||screen==Options||screen==Players){
+            bool same=screen==paintedScreen&&save.mode==paintedMode;
+            paint();
+            presentation::baseCount=same?count:0;
+        }
         steering=false;
         for(int i=nHits-1;i>=0;--i){
             Hit h=hits[i];
@@ -404,6 +411,7 @@ API(pointer) void pointer(int type,float x,float y){
 API(frame) int frame(int dt,int width,int height){
     view.fit(width,height);
     dt=clamp(dt,0,100);timeMs=(timeMs+dt)%3600000;
+    int visualDt=dt;
     if(screen==Options)dt=0;
     bonus=max(0,bonus-dt);shake=max(0,shake-dt);toast=max(0,toast-dt);
     for(auto &p:indicators)if(p.remaining>0)p.remaining-=dt;
@@ -431,6 +439,6 @@ API(frame) int frame(int dt,int width,int height){
             sparks[70+sparkIndex++%106]={tail,{drift,-absf(drift)},life,0xb1edff,life,0};
         }
     }
-    paint();
+    presentation::render(visualDt,width,height);
     return count;
 }

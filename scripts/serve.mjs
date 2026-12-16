@@ -1,6 +1,6 @@
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
-const types={html:'text/html; charset=utf-8',wasm:'application/wasm',js:'text/javascript',svg:'image/svg+xml'};
+const types={html:'text/html; charset=utf-8',wasm:'application/wasm',js:'text/javascript',svg:'image/svg+xml',png:'image/png'};
 http.createServer(async (req,res)=>{
   const file=req.url.split('?')[0].slice(1)||'index.html';
   try {

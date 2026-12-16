@@ -12,6 +12,8 @@ Game rắn săn mồi ngoại tuyến. Một mô-đun WebAssembly chạy luật 
 | Windows x64 | Mở `dist/windows/PocketSnake.exe`. Nếu dùng ZIP, giải nén cả thư mục trước. Cần driver hỗ trợ OpenGL 3.3. |
 | Android | Dùng `dist/PocketSnake.apk` cho ARM64, Android 6.0 trở lên và OpenGL ES 3.0. Đây là bản thử ký bằng khóa debug cục bộ. |
 
+Khi mở game, logo Pocket Snake hiện trong lúc tải. Các màn hình chuyển qua nền đen trong khoảng 0,3 giây. Khi điều khiển rắn, game hiện ngay sân chơi. Hiệu ứng va chạm chạy trước khi hiện bảng kết quả.
+
 ## Credits
 
 **Quan Vu** phát triển Pocket Snake.
@@ -118,7 +120,7 @@ Mồi thường cộng 1 vào ví dùng chung cho hai chế độ, trừ khi có
 
 ### Hệ số trong Rewind
 
-**Score Multiplier** thay Double Score. Mỗi lần nhặt cộng 1 vào hệ số đang có, chẳng hạn 1× → 2× → 3×. Từ 2× trở lên, hệ số màu vàng nằm ngay bên trái điểm. Hiệu ứng kéo dài hết ván, kể cả khi tạm dừng, tua hoặc vào Paradise. Khi bắt đầu ván khác, game dùng cấp Score Multiplier đã mua cộng số nhiệm vụ đã hoàn thành. Ví dụ ở cấp 2 và đã xong ba nhiệm vụ, hệ số khởi đầu là 5×. Hệ số từ Mystery Box được cộng riêng cho ván nhận quà.
+**Score Multiplier** thay Double Score. Mỗi lần nhặt cộng 1 vào hệ số đang có, chẳng hạn 1× → 2× → 3×. Từ 2× trở lên, hệ số nằm cạnh số mồi ở góc trên bên trái. Điểm của ván luôn nằm giữa. Hiệu ứng kéo dài hết ván, kể cả khi tạm dừng, tua hoặc vào Paradise. Khi bắt đầu ván khác, game dùng cấp Score Multiplier đã mua cộng số nhiệm vụ đã hoàn thành. Ví dụ ở cấp 2 và đã xong ba nhiệm vụ, hệ số khởi đầu là 5×. Hệ số từ Mystery Box được cộng riêng cho ván nhận quà.
 
 Hệ số trên HUD cho biết điểm mỗi mồi thường. Multi Point, Head Start và quà điểm Mystery Box chỉ nhân với hệ số power-up. Phần cộng do hoàn thành nhiệm vụ dành riêng cho mồi thường. Ví dụ khi đã hoàn thành 3 nhiệm vụ và có hệ số power-up 2×, một mồi được 5 điểm, Multi Point được 10 điểm.
 
@@ -215,7 +217,15 @@ Vào **Options → View → 3D**, sau đó mở **Shop → Maps** để xem trư
 | Ice Floes | Gameboy | Thân vuông trắng và tường sọc đỏ |
 | Lunar Base | Star Dust | Nền trời sao tím và trăng lưỡi liềm |
 
-Trong 2D, chủ đề đổi nền, màu giao diện, rắn mặc định và mồi. Chỉ mục Obstacles thay đổi vị trí vật cản trong Rewind. Ví, trạng thái mở khóa, tiến độ nhiệm vụ và kỷ lục lưu trên từng thiết bị. Web lưu bằng localStorage của trang nếu trình duyệt cho phép. Bản mở từ tệp có thể có vùng lưu riêng. Native lưu profile.bin trong thư mục SDL_GetPrefPath. Không có đồng bộ đám mây hay mua bằng tiền thật.
+Trong 2D, chủ đề đổi nền, màu giao diện, rắn mặc định và mồi. Chỉ mục Obstacles thay đổi vị trí vật cản trong Rewind.
+
+## Lưu tiến trình
+
+Game tự lưu hồ sơ, ví, vật phẩm, nhiệm vụ và kỷ lục trên thiết bị. Ván đang chơi không được lưu để tiếp tục sau khi thoát. Không có đồng bộ đám mây hay mua bằng tiền thật.
+
+- **Web** dùng khóa `pocket-snake-v1` trong `localStorage`. Trang xin lưu trữ bền khi bạn tương tác lần đầu nếu trình duyệt hỗ trợ, đồng thời ghi lại thay đổi khi ẩn hoặc đóng trang. Khi chơi lại, hãy dùng cùng địa chỉ và hồ sơ trình duyệt. Mở HTML offline và chơi trên GitHub Pages có thể dùng hai vùng lưu riêng. Chế độ ẩn danh, xóa dữ liệu trang hoặc cài đặt tự xóa khi thoát có thể làm mất tiến trình.
+- **Windows** lưu ở `%APPDATA%\PocketSnake\PocketSnake\profile.bin`.
+- **Android** lưu `profile.bin` trong thư mục riêng của ứng dụng. Xóa dữ liệu ứng dụng hoặc gỡ cài đặt có thể xóa tệp này.
 
 ## Nhạc và hiệu ứng
 
@@ -242,6 +252,7 @@ node tests/missions.mjs
 node tests/orientation.mjs
 node tests/items.mjs
 node tests/power-logic.mjs
+node tests/presentation.mjs
 node tests/audio.mjs
 node tests/options.mjs
 node tests/appearance.mjs
@@ -254,6 +265,6 @@ node scripts/offline.mjs
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/native.ps1
 ```
 
-Để thử chuyển API trên Web, cài Chrome và `playwright-core` trong dự án, rồi chạy `node tests/players-web.mjs` và `node tests/renderers.mjs` sau khi tạo bản offline. Trên Windows, chạy `dist/windows/PocketSnake.exe --smoke` và `dist/windows/PocketSnake.exe --smoke-gpu` để kiểm tra cả hai đường vẽ.
+Để thử lưu hồ sơ và chuyển API trên Web, cài Chrome và `playwright-core` trong dự án, rồi chạy `node tests/players-web.mjs`, `node tests/restart-web.mjs` và `node tests/renderers.mjs` sau khi tạo bản offline. Trên Windows, chạy `dist/windows/PocketSnake.exe --smoke` và `dist/windows/PocketSnake.exe --smoke-gpu` để kiểm tra cả hai đường vẽ.
 
 Gói mã nguồn gồm phần âm thanh đã nhập và bộ giải mã stb_vorbis kèm giấy phép. Gói không chứa DLL hay XNB gốc, khóa ký, cache build, SDL và wasm3. Bản cài native kèm thư viện cần thiết và giấy phép của chúng.

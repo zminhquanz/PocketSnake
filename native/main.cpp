@@ -382,6 +382,7 @@ static int run(bool smoke,bool smokeGPU){
         check(m3_CallV(report,hostId,active,unavailable));
     };
     selectRenderer(preferred,0);
+    check(m3_CallV(game.find("launch"),0));
     bool remember=false;
     Audio audio;
     if(!smoke)audio.open();
@@ -395,8 +396,9 @@ static int run(bool smoke,bool smokeGPU){
         int w,h;SDL_GetWindowSize(win,&w,&h);
         while(SDL_PollEvent(&e)){
             switch(e.type){
-            case SDL_QUIT:running=false;break;
-            case SDL_APP_WILLENTERBACKGROUND:audio.background(true);check(m3_CallV(game.key,20));break;
+            case SDL_QUIT:case SDL_APP_TERMINATING:retrySave=0;persist();running=false;break;
+            case SDL_APP_WILLENTERBACKGROUND:
+                retrySave=0;persist();audio.background(true);check(m3_CallV(game.key,20));break;
             case SDL_APP_DIDENTERFOREGROUND:audio.background(false);break;
             case SDL_WINDOWEVENT:
                 if(e.window.event==SDL_WINDOWEVENT_FOCUS_LOST)check(m3_CallV(game.key,20));

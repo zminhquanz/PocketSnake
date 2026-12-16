@@ -409,12 +409,15 @@ void fruit(int k,float x,float y,float d,float opacity=1){
     icon(k?powers[k-1].icon:themes[theme].food,x,y,d*(k?.96f:.83f),0xffffff,opacity);
 }
 // ScoreDisplay formats the current run multiplier as a number followed by X.
-void multiplier(int value,float x,float y,float scale,int color,float opacity=1){
+void multiplier(int value,float x,float y,float scale,int color,float opacity=1,float width=37){
     int digits=1;
     for(int n=value;n>=10;n/=10)++digits;
-    scale=min(scale,37.f/(6*digits+5));
-    number(value,x-3*scale,y,scale,color,37,opacity);
-    text("X",x+3*digits*scale,y,scale,color,true,opacity);
+    scale=min(scale,width/(6*digits+5));
+    number(value,x-3*scale,y,scale,color,width,opacity);
+    // The five-block cross is the same sprite as the multiplier pickup.
+    float side=8*scale;
+    quad(x+3*digits*scale-side/2,y-side/2,side,side,832,256,32,32,
+         color==ink?ink:0xffffff,opacity);
 }
 void board(){
     using namespace grid;
@@ -525,7 +528,11 @@ void board(){
             }else{
                 float scale=(k==Double?.30f:.20f)+.5f*u;
                 float rise=2.5f*d*root(u)*(.6f+.4f*u);
-                if(k==Double)multiplier(p.amount,clamp(ax,20.f,W-20.f),max(36.f,ay-rise),scale*d/5,gold,1-u);
+                if(k==Double){
+                    float offset=d+rise*.65f;
+                    float ty=ay<50?ay+offset:max(38.f,ay-offset);
+                    multiplier(p.amount,clamp(ax,20.f,W-20.f),min(H-34.f,ty),scale*d/5,gold,1-u);
+                }
                 else number(p.amount,ax,max(36.f,ay-rise),scale*d/5,white,35,1-u);
             }
         }
@@ -545,8 +552,10 @@ void board(){
     const int timers[]={magnet,slow,shield,plasma,pathTime};
     const int icons[]={12,14,32,33,27};
     for(int i=0;i<5;i++)if(timers[i]){
-        int a=k<3?11+k*22:W-66+(k-3)*22;
-        icon(icons[i],a,H-16,11);number((timers[i]+999)/1000,a+10,H-16,.9f);k++;
+        int a=k<3?10+k*23:W-20-(k-3)*23;
+        int ty=k>=3&&pathLength?H-28:H-17;
+        cut(a-6,ty-7,22,14,ink);
+        icon(icons[i],a,ty,11);number((timers[i]+999)/1000,a+10,ty,.9f);k++;
     }
     if(notice&&!bonus&&screen!=Dead&&screen!=Pause){
         if(awardAmount){
@@ -557,16 +566,18 @@ void board(){
         }
     }
     if(pathLength){
-        icon(27,CX+58,H-17,11);number(pathStep,CX+71,H-17,1,white);
-        text("/",CX+81,H-17,1,lavender);number(pathLength,CX+92,H-17,1,gold);
+        int ty=k>3?H-11:H-17;
+        cut(CX+50,ty-7,52,14,ink);
+        icon(27,CX+58,ty,11);number(pathStep,CX+71,ty,1,white);
+        text("/",CX+81,ty,1,lavender);number(pathLength,CX+92,ty,1,gold);
     }
-    cut(CX-43,H-24,86,15,ink);
-    icon(8,CX-34,H-17,11,accent);
-    text("REWIND",CX-8,H-17,.9f);
-    if(freeRewind)text("FREE",CX+25,H-17,1,accent);
+    cut(CX-45,H-26,90,18,ink);
+    icon(8,CX-36,H-17,12,accent);
+    text("REWIND",CX-10,H-17,1);
+    if(freeRewind)text("FREE",CX+26,H-17,1,accent);
     else{
-        currency(CX+14,H-17,10);
-        number(rewindPrice(),CX+30,H-17,1,save.coins>=rewindPrice()?gold:lavender,19);
+        currency(CX+16,H-17,12);
+        number(rewindPrice(),CX+32,H-17,1,save.coins>=rewindPrice()?gold:lavender,17);
     }
 }
 int wormColor(int id){
@@ -761,6 +772,30 @@ void overlay(){
     button(Leave,CX,CY+63,142,20,"HOME",false,11);
 }
 #include "menu3d.hpp"
+void gameHud(){
+    const bool compact=W<320;
+    const int rate=save.mode?1:grid::scoreRate();
+    const int left=compact?5:8,foodWidth=compact?43:52;
+    const int badgeWidth=compact?32:44;
+    const int width=foodWidth+(rate>1?badgeWidth:0);
+    // The fruit total and points per fruit share a single silhouette.
+    cut(left,5,width,20,ink);
+    if(save.threeD){
+        if(save.map==KoiGarden)cut(left+2,7,16,16,0xcdec87);
+        sceneTile(save.map,-33,left+2,7,16,16,1,1);
+    }else currency(left+10,15,compact?11:13);
+    number(eaten,left+foodWidth/2+8,15,1.35f,white,foodWidth-20);
+    if(rate>1){
+        int x=left+foodWidth;
+        cut(x,7,badgeWidth-2,16,save.threeD?accent:gold);
+        multiplier(rate,x+(badgeWidth-2)*.5f,15,1.35f,ink,1,badgeWidth-6);
+    }
+    const int half=compact?34:48;
+    cut(CX-half,4,half*2,22,ink);
+    number(sessionScore,CX,15,1.95f,white,half*2-8);
+    button(PauseGame,W-18,15,20,18,nullptr,false,10);
+    button(OpenOptions,W-44,15,20,18,nullptr,false,35);
+}
 void paint(){
     paintedScreen=screen;paintedMode=save.mode;
     count=nHits=0;selectPalette();
@@ -782,22 +817,7 @@ void paint(){
         sceneTile(save.map,-31,p.x,p.y,1/view.sx,1/view.sy,1/(view.sx*12),1/(view.sy*12));
     }else shade(ink,.55f);
     if(save.mode)arenaView();else board();
-    frameBox(8,7,51,17,panel,edgeColor);
-    currency(18,15,13);number(eaten,41,15,1.3f,gold,29);
-    cut(CX-49,6,98,19,ink);
-    if(save.mode){
-        text("SCORE",CX-23,15,1.2f,white);
-        number(sessionScore,CX+21,15,sessionScore>9999?1.1f:1.6f,accent,44);
-    }else{
-        int rate=grid::scoreRate();
-        if(rate>1){
-            multiplier(rate,CX-28,15,1.4f,gold);
-            rect(CX-7,10,1,11,edgeColor);
-        }
-        number(sessionScore,rate>1?CX+20:CX,15,1.65f,white,rate>1?48:84);
-    }
-    button(PauseGame,W-18,15,20,18,nullptr,false,10);
-    button(OpenOptions,W-44,15,20,18,nullptr,false,35);
+    gameHud();
     if(bonus){
         cut(CX-60,29,120,unlockedMap>=0?30:16,ink);
         icon(3,CX-49,37,12);text("QUEST +",CX-12,37,1,gold);number(reward,CX+18,37,1,gold);
