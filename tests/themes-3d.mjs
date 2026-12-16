@@ -58,20 +58,18 @@ test('Shop previews are free and temporary, locked themes follow the matching qu
   assert.equal(g.p[7],0);assert.equal(g.p[1],before);assert.equal(g.p[4],1);
   assert.equal(g.state(29),1);g.keys(11,4,4,5,6);assert.equal(g.state(28),0);
 });
-test('Options skips locked themes, works with touch and keyboard and preserves 2D',()=>{
+test('Options has no theme selector and preserves the Shop selection',()=>{
   const g=game();g.p[4]=9;g.p[6]=3;g.p[5]=65;
-  g.keys(33);g.tap(82,0);assert.equal(g.state(28),1);
-  g.tap(82,0);assert.equal(g.state(28),7);
-  g.keys(2);assert.equal(g.state(28),0);
-  g.keys(4,6);assert.equal(g.state(28),7);const c=ring(g);
+  g.keys(11,4,5,6);assert.equal(g.state(28),7);const c=ring(g);
+  g.keys(33,81,82,6);assert.equal(g.state(28),7);
   g.keys(11,30,4,5,6);assert.equal(g.p[7],6);
   g.keys(11,30,2,5,6);assert.equal(g.p[7],0);assert.equal(ring(g),c);
   g.keys(33,39,6);assert.equal(g.p[6],3);assert.equal(g.p[4],9);
   g.keys(33,40,6);assert.equal(ring(g),c);
   g.keys(9,2);g.frame(100,1120,700);
   const pos=g.state(5),board=()=>g.draw().find(q=>q[6]===-30),before=board();
-  g.keys(33,1,1,1,1,2,6);
-  assert.equal(g.state(28),0);assert.equal(g.state(5),pos);assert.deepEqual(board(),before);
+  g.keys(33,81,82,6);
+  assert.equal(g.state(28),7);assert.equal(g.state(5),pos);assert.deepEqual(board(),before);
 });
 test('Choice follows profile, survives reload and deletion, migrates 1.18 and rejects corrupt data',()=>{
   const g=game();g.p[5]=127;g.keys(33,79,79,6,11,4,5,6);
@@ -98,7 +96,8 @@ test('A pinned palette keeps Pocket skin and 3D board materials independent of t
     const scene=()=>g.draw().filter(q=>[-30,-31,-33,-36,-37,-38].includes(q[6]));
     const before=scene();
     assert(before.some(q=>q[6]===-37));
-    g.keys(33,82,82,6);assert.notEqual(g.state(29),g.p[7]);
+    const palette=g.state(29);
+    g.keys(33,82,82,6);assert.equal(g.state(29),palette);
     assert.deepEqual(scene(),before);
     g.keys(6,21);
   }

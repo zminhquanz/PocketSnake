@@ -63,7 +63,7 @@ function labels(quads){
 }
 function checkHomeExtras(menu,dims){
   const version=menu.filter(q=>q.v===376&&q.x>.65&&q.y>.85);
-  assert.equal(labels(version),'1.20.0');
+  assert.equal(labels(version),'1.21.0');
   const trophy=menu.find(q=>q.u===560&&q.v===392&&q.y<.25&&q.x>.55);
   tap(trophy);assert.equal(g.state(),14);
   assert.match(labels(draw(...dims)),/FIRSTARENAK\.O\./);
@@ -89,9 +89,7 @@ function checkHomeExtras(menu,dims){
   g.key(6);
   const best=save[42]?menu.find(q=>glyph(q,'B')&&q.y>.65):
                        menu.find(q=>q.u===560&&q.v===392&&q.y>.65);
-  tap(best);assert.equal(g.state(),14);
-  assert.match(labels(draw(...dims)),/FIRSTARENAK\.O\./);
-  g.key(5);
+  tap(best);assert.equal(g.state(),0,'Best score is a display without an event');
   const scroll=menu.find(q=>q.u===896&&q.v===416);
   tap(scroll);assert.equal(g.state(),9);
   assert(draw(...dims).some(q=>q.u===896&&q.v===416&&q.y<.4),'quest title shows the scroll');

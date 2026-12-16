@@ -175,7 +175,6 @@ void home(){
         cut(CX-46,py+51,92,17,ink);
         icon(3,CX-35,py+59,13);text("BEST",CX-11,py+59,1.1f,gold);
         number(save.record[save.mode],CX+22,py+59,1.15f,white,36);
-        hit(CX,py+59,92,19,ShowAchievements);
     }
 }
 void achievements(){
@@ -195,23 +194,25 @@ void achievements(){
 
     int mapsUnlocked=0;
     for(int i=0;i<mapCount;i++)mapsUnlocked+=(save.maps>>i)&1;
-    struct Milestone{const char* label;int value,target;};
+    struct Milestone{const char* label;int value,target,trophy;};
     const Milestone milestones[achievementTierCount][4]={
-        {{"COLLECT 10 FOOD",save.total,10},{"REWIND 100 POINTS",save.record[0],100},
-         {"ARENA 100 POINTS",save.record[1],100},{"FIRST ARENA K.O.",save.kos,1}},
-        {{"COLLECT 100 FOOD",save.total,100},{"REWIND 1000 POINTS",save.record[0],1000},
-         {"10 ARENA K.O.",save.kos,10},{"COMPLETE 6 QUESTS",save.completed,6}},
-        {{"COLLECT 1000 FOOD",save.total,1000},{"REWIND 10000 POINTS",save.record[0],10000},
-         {"ARENA 10000 POINTS",save.record[1],10000},{"UNLOCK ALL MAPS",mapsUnlocked,mapCount}}
+        {{"COLLECT 10 FOOD",save.total,10,0},{"REWIND 100 POINTS",save.record[0],100,1},
+         {"ARENA 100 POINTS",save.record[1],100,2},{"FIRST ARENA K.O.",save.kos,1,2}},
+        {{"COLLECT 100 FOOD",save.total,100,0},{"REWIND 1000 POINTS",save.record[0],1000,1},
+         {"10 ARENA K.O.",save.kos,10,2},{"COMPLETE 6 QUESTS",save.completed,6,3}},
+        {{"COLLECT 1000 FOOD",save.total,1000,0},{"REWIND 10000 POINTS",save.record[0],10000,1},
+         {"ARENA 10000 POINTS",save.record[1],10000,2},{"UNLOCK ALL MAPS",mapsUnlocked,mapCount,4}}
     };
     int y=CY-4;
     for(const auto &milestone:milestones[achievementTier]){
         int current=min(milestone.value,milestone.target);
         bool earned=current==milestone.target;
         cut(CX-94,y-8,188,17,ink);
+        constexpr int trophyColors[]={0xd99b65,0xcbd9e6,0xffda61};
+        icon(53+milestone.trophy,CX-85,y,13,trophyColors[achievementTier],earned?1:.55f);
         float labelWidth=length(milestone.label)*6-1;
-        float labelScale=min(1.02f,104.f/labelWidth);
-        text(milestone.label,CX-87+labelWidth*labelScale/2,y,labelScale,white);
+        float labelScale=min(1.02f,90.f/labelWidth);
+        text(milestone.label,CX-73+labelWidth*labelScale/2,y,labelScale,white);
         if(earned)text("EARNED",CX+61,y,1.05f,accent);
         else{
             number(current,CX+38,y,1.05f,lavender,29);
@@ -770,15 +771,16 @@ void arenaView(){
         }
     });
     sparkle(x,y,z);
+    int botDrawLimit=projecting&&!squareSnake()?2100:2400;
     for(int j=players-1;j>=0;--j){
         // Reserve room for the player, 1000 minimap markers and HUD controls.
-        auto &w=snakes[j];if(!w.n||(j&&count>2400))continue;
+        auto &w=snakes[j];if(!w.n||(j&&count>botDrawLimit))continue;
         Vec d=w.pos[0]-head;
         if(absf(d.x)>rangeX/z+7*w.n+20||absf(d.y)>rangeY/z+7*w.n+20)continue;
         float bodyZ=z*bodyScale(w.n);
-        int skin=j?0:save.skin;
+        int skin=j?(save.threeD?j%skinCount:0):save.skin;
         int color=j?wormColor(j):playerColor(save.map);
-        bool square=j?projecting:squareSnake();
+        bool square=j?projecting&&squareSnake():squareSnake();
         if(projecting&&!square){
             auto point=[&](int i){return Vec{x,y}+w.pos[i]*z;};
             if(w.fast)glow(point(0).x,point(0).y,12*z,color,.52f);

@@ -56,7 +56,7 @@ function game(seed=123){
   g.save[10]=24;g.click(240,122);g.click(240,185);
   assert.equal(g.state(6),101);
   g.key(2);g.advance(480);assert(g.state(2)>=1);
-  assert.equal(g.save[1],g.state(2));
+  assert.equal(g.save[1],0,'Arena meals do not credit the shop wallet');
   g.key(-2);g.key(7);g.advance(100);g.key(-7);
   g.key(20);assert.equal(g.state(),pause);
 }
@@ -83,7 +83,7 @@ for(let difficulty=0;difficulty<3;difficulty++){
   const rows=standings(g);
   samples.push(rows);
   assert.equal(rows[0][1],g.state(1));
-  assert.equal(g.save[10],g.state(2),'bot food should never enter the wallet');
+  assert.equal(g.save[10],0,'Arena food never changes total harvested food');
   assert(rows.slice(1).some(row=>row[1]>0));
   const ids=new Set();
   let last=Infinity;

@@ -133,6 +133,5 @@ void home(){
     cut(x-61,y+98,122,20,ink);
     text("BEST",x-30,y+108,1.16f,accent);
     number(save.record[save.mode],x+21,y+108,1.24f,white,62);
-    hit(x,y+108,122,22,ShowAchievements);
 }
 }

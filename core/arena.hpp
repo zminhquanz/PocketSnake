@@ -260,7 +260,11 @@ void step(){
                 int next=foodNext[f]-1;
                 if((food[f]-h).len2()<mealRadius*mealRadius){
                     if(i)++w.score;
-                    else{loot();w.score=sessionScore;burst(food[f],save.threeD?displays[save.map].food:themes[save.theme].light);}
+                    else{
+                        ++eaten;points(foodValue());cue(SFruit);
+                        w.score=sessionScore;
+                        burst(food[f],save.threeD?displays[save.map].food:themes[save.theme].light);
+                    }
                     setFood(f,scatter());
                     if(w.n<maxLength){w.pos[w.n]=w.pos[w.n-1];w.n++;}
                 }

@@ -28,7 +28,7 @@ g.init(222);const wallet=g.p[1];g.key(11);g.key(30);g.key(2);g.key(5);
 assert.equal(g.p[7],1);assert.equal(g.p[1],wallet);
 g.key(6);g.key(10);g.key(9);g.key(2);g.tick(480);
 assert.equal(g.state(1),4);assert.equal(g.standing(0,1),4);
-assert.equal(g.p[1],wallet+1);
+assert.equal(g.p[1],wallet,'Arena does not credit the shop wallet');
 assert.deepEqual([...g.p.slice(20,23)],[1,0,0],'Arena does not count starts or collected items');
 
 const arena=create();
@@ -38,7 +38,7 @@ const progress=[...arena.p.slice(17,26)];
 arena.key(9);
 arena.key(2);
 arena.tick(480);
-assert.equal(arena.p[1],arena.state(2),'Arena food still goes into the wallet');
+assert.equal(arena.p[1],0,'Arena food does not credit the wallet');
 assert(arena.state(1)>0,'Arena food still scores');
 arena.tick(32000);
 assert.equal(arena.state(),6);

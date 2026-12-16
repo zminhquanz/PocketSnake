@@ -48,11 +48,11 @@ void popup(){
         return;
     }
     icon(35,x-51,y-109,15,accent);text("OPTIONS",x+6,y-109,1.85f,gold);
-    constexpr int flat[]={-87,-68,-48,-26,-7,0,15,41,65,104};
-    constexpr int depth[]={-91,-75,-57,-36,-20,0,22,44,66,104};
+    constexpr int flat[]={-87,-68,-48,-26,-7,15,41,65,104};
+    constexpr int depth[]={-91,-75,-57,-36,-20,22,44,66,104};
     static_assert(sizeof(flat)/sizeof(flat[0])==rows&&sizeof(flat)==sizeof(depth));
     const int *rowY=save.threeD?depth:flat;
-    int song=y+rowY[2],rotation=y+rowY[6],camera=y+rowY[7],api=y+rowY[8];
+    int song=y+rowY[2],rotation=y+rowY[5],camera=y+rowY[6],api=y+rowY[7];
     cut(x-94,y+rowY[0]-10,188,rowY[2]-rowY[0]+21,ink);
     channel(x,y+rowY[0],true);
     button(SongList,x,song,166,save.threeD?15:17,nullptr);
@@ -68,7 +68,6 @@ void popup(){
         text(value,x+35,at,min(1.06f,66.f/(length(value)*6)),accent);
         hit(x+35,at,68,18,next);
     };
-    if(save.threeD)selector(y+rowY[5],"3D THEME",themeName(theme3D()),PrevTheme,NextTheme);
     selector(rotation,"ORIENTATION",orientation()==1?"LANDSCAPE":orientation()==2?"PORTRAIT":"AUTO",PrevOrientation,NextOrientation);
     text("VIEW",x-64,camera,1.15f);
     button(View2D,x-6,camera,57,17,"2D",!save.threeD,-1,1.17f);

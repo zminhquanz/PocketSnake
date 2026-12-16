@@ -34,7 +34,7 @@ enum Action {Up=1,Right,Down,Left,Enter,Back,Special,Sound,Start,Mode,Store,Guid
     MusicSwitch,SfxSwitch,MusicVolume,SfxVolume,View2D,View3D,PickTrack,UseGL=60,UseGPU,
     OpenPlayers,NewUser,EditUser,DeleteUser,ConfirmDelete,EraseChar,ShowObstacles,PickUser=70,PrevOrientation=78,NextOrientation,PayRewind,PrevTheme,NextTheme,ShowCredits,ShowAchievements,
     AchievementEasy,AchievementMedium,AchievementHard,OpenArenaSettings,PopulationAuto,PopulationLow,PopulationMedium,PopulationHigh,NameChar=100};
-constexpr char gameVersion[]="1.20.0";
+constexpr char gameVersion[]="1.21.0";
 constexpr int achievementTierCount=AchievementHard-AchievementEasy+1;
 int achievementTier;
 int &populationMode();

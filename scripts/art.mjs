@@ -193,6 +193,22 @@ for(let frame=0;frame<8;frame++){
 }
 // Quest scroll, slot 52.
 sprite(384,160,'....kkkkkkkkkk../...kwwwwwwwwyyk./...kwyyyyyyyyyk./...kwwwwwwyyyyk./..kwwwwwwyyykk../..kwwdddyyykk.../..kwwwwyyyyk..../..kwwdddyyyk..../..kwwwwyyyyk..../..kwwdddyyyk..../..kwwwwyyyyk..../.kwwyyyyyyyk..../kwwyyyyyyyyyk.../kyyyyyyyyyyyk.../.kkkkkkkkkkk....',{d:0xc49057});
+// Achievement cups carry a food, rewind, arena, quest or map emblem.
+for(let kind=0;kind<5;kind++){
+ const x=400+kind*16;
+ box(x+3,161,10,2,ink);box(x+4,163,8,6,0xffffff);
+ box(x+1,163,3,5,0xffffff);box(x+12,163,3,5,0xffffff);
+ box(x+4,169,8,1,0xffffff);box(x+7,170,2,3,0xffffff);
+ box(x+4,173,8,2,0xffffff);
+ const marks=[
+  [[7,4],[8,4],[6,5],[7,5],[8,5],[9,5],[7,6],[8,6]],
+  [[7,4],[6,5],[7,5],[8,5],[9,5],[7,6]],
+  [[6,4],[9,4],[7,5],[8,5],[6,6],[9,6]],
+  [[6,4],[7,4],[8,4],[9,4],[6,6],[7,6],[8,6]],
+  [[6,4],[6,5],[7,5],[8,5],[9,5],[9,6]]
+ ];
+ for(const [a,b] of marks[kind])dot(x+a,160+b,ink);
+}
 // Curled tail and expressive mascot.
 sprite(0,160,'..........kkkkkkkk/........kkggggggggkk/.......kggggggggggggk/......kgggwwgggggggggk/.....kgggwwgggggggggggk/.....kgggggggggggggggggk/....kggggggggggggggggggk/....kggggggggggggkkkggggk/....kgggggggggggkwwwkgggk/...kggggggggggggkwkkkgggk/..kgggggggggggggkkkkkgggk/.kggggggggggggggkkkkkgggk/kggggggggggggggggkkkggggk/kggkkgggkkgggggggggpppgsk/kggkkgggkkgggggggggpppssk/kggggggggggggggggggggsssk/kggggggggggggggkkgggsssdk/.kssssssssssskkgggsssssdk/..kkkkkkkkkkkggggssssssdk/....kyyyyyyyyyyyyysssssdk/.....kwwwwwwwwwwyysssssdk/......kkwwwwwwwyyssggssdk/........kkkkkwyyyssgggssdk/............kwwyyssgggssdk/............kyyyysssggssdk/............kwwwyyssssssdk/............kwwwyyssssssdk/............kyyyyyssssssdk/............kkkkkkkkkkkkkk');
 sprite(32,160,'.........kkkk/.......kkgggk/......kggggsk/......kgggssk/..kkkkgggsssk/.kggggggsssdk/kggggggsssdk/kggggssssdk/ksssssssdk/kddddddkk/.kkkkkk');
