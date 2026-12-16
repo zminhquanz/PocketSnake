@@ -67,3 +67,4 @@ API(itemCell) int itemCell(int slot){return grid::pickup[slot];}
 API(clearLane) void clearLane(){
     for(int &p:grid::pickup)p=-1;
 }
+API(arenaLength) void arenaLength(int n){arena::snakes[0].n=clamp(n,1,arena::maxLength);}

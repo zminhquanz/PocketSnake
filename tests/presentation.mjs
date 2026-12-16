@@ -25,7 +25,7 @@ for(const view of [0,1]){
     assert(c>d&&d>0,'destination fades in');
     settle();
   }
-  for(const [key,id] of [[33,11],[12,2],[11,1],[22,9],[62,12]]){
+  for(const [key,id] of [[33,11],[12,2],[11,1],[22,9],[62,12],[84,14]]){
     change(key,id);
     if(id===2){change(83,13);change(6,2)}
     change(6,0);

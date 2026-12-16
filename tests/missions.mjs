@@ -40,7 +40,7 @@ arena.key(2);
 arena.tick(480);
 assert.equal(arena.p[1],arena.state(2),'Arena food still goes into the wallet');
 assert(arena.state(1)>0,'Arena food still scores');
-arena.tick(16000);
+arena.tick(32000);
 assert.equal(arena.state(),6);
 assert.equal(arena.p[5],1,'Arena cannot unlock a quest map');
 assert.deepEqual([...arena.p.slice(17,26)],progress,'Arena leaves quest progress and rewards alone');

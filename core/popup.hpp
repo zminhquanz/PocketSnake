@@ -21,6 +21,18 @@ void popup(){
     int x=CX,y=CY;
     shade(ink,.58f);
     frameBox(x-104,y-122,208,244,panel,edgeColor);
+    if(populationPanel){
+        text("ARENA BOTS",x,y-99,1.8f,gold);
+        for(int i=0;i<4;i++){
+            int row=y-62+i*31;
+            button(PopulationAuto+i,x-25,row,113,23,arena::populationNames[i],populationMode()==i);
+            number(i?arena::populations[i]:arena::autoBots,x+65,row,1.3f,white,40);
+        }
+        text("APPLIES NEXT MATCH",x,y+64,1.1f,lavender);
+        text("AUTO ADAPTS WHILE PLAYING",x,y+80,1,lavender);
+        button(Return,x,y+104,144,18,"BACK",true);
+        return;
+    }
     if(list){
         text("MUSIC TRACK",x-9,y-109,1.36f,gold);
         text("X",x+84,y-109,1.25f);hit(x+84,y-109,24,18,Back);
@@ -68,7 +80,8 @@ void popup(){
         failed==1?"GL UNAVAILABLE":active==2?(platform?"WGPU NATIVE":"ACTIVE / WEBGPU"):
         platform==1?"NATIVE / OPENGL 3.3":platform==2?"NATIVE / OPENGL ES 3.0":"ACTIVE / WEBGL 2";
     text(status,x,y+84,1,failed?gold:lavender);
-    button(Return,x,y+104,144,18,"DONE",true,-1,1.24f);
+    button(Return,x-26,y+104,92,18,"DONE",true,-1,1.24f);
+    button(OpenArenaSettings,x+62,y+104,65,18,"ARENA",false,-1,1.14f);
     text(">",x-98,y+rowY[focus],.9f,gold);
 }
 }

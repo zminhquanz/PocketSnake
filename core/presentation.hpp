@@ -4,7 +4,7 @@ namespace presentation {
 constexpr int hold=540,out=100,in=200;
 int age,lastScene=-1,elapsed,baseCount;
 int width,height;
-constexpr int arenaHome=Credits+1;
+constexpr int arenaHome=Achievements+1;
 bool active;
 API(launch) void launch(int loadingMs){
     active=true;age=clamp(loadingMs,0,hold);

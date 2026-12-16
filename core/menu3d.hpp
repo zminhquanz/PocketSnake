@@ -83,13 +83,17 @@ void home(){
     plate(34,18,56,22);
     sprite(0,18,18,24);
     number(save.coins,43,18,1.36f,white,31);
-    int width=min(108,W-140);
-    plate(x,18,width,22);
-    users::avatar(users::current().avatar,x-width/2+12,18,16);
-    const char* name=users::current().name.value;
-    text(users::writeFailed?"SAVE FAILED":name,x+4,18,min(1.18f,(width-36.f)/66),white);
-    text(">",x+width/2-9,18,1,accent);
-    hit(x,18,width,26,OpenPlayers);
+    int width=min(108,W-166),profileX=clamp(x,69+width/2,W-97-width/2);
+    plate(profileX,18,width,22);
+    users::avatar(users::current().avatar,profileX-width/2+12,18,16);
+    const char* name=users::writeFailed?"SAVE FAILED":users::current().name.value;
+    float nameWidth=length(name)*6-1;
+    text(name,profileX+4,18,min(1.18f,(width-36.f)/nameWidth),white);
+    text(">",profileX+width/2-9,18,1,accent);
+    hit(profileX,18,width,26,OpenPlayers);
+    plate(W-81,18,26,22);
+    icon(3,W-81,18,17);
+    hit(W-81,18,29,26,ShowAchievements);
     plate(W-50,18,26,22);
     sprite(1,W-50,18,30);
     hit(W-50,18,29,26,OpenOptions);
@@ -102,7 +106,7 @@ void home(){
     if(!save.mode&&challenge().active){
         text("REWIND",x,y-23,1.18f,white);
         text(challenges[challenge().active].name,x,y-13,.92f,accent);
-    }else text(save.mode?"ARENA 100":"REWIND",x,y-18,1.6f,white);
+    }else text(save.mode?"ARENA":"REWIND",x,y-18,1.6f,white);
     hit(x,y-18,172,26,Mode);
     if(save.mode){
         for(int i=0;i<3;i++)toggle(Easy+i,x+58*(i-1),y+9,52,arena::levels[i],save.difficulty==i);
@@ -114,7 +118,8 @@ void home(){
     for(int i=0;i<2;i++){
         int bx=x+(i?72:-72);
         plate(bx,py,52,48);
-        sprite(i?3:4,bx,py-6,38);
+        if(i)sprite(3,bx,py-6,38);
+        else icon(questIcon,bx,py-6,24);
         text(i?"SHOP":"QUESTS",bx,py+13,1.06f,white);
         hit(bx,py,56,52,i?Store:Goals);
     }
@@ -128,6 +133,6 @@ void home(){
     cut(x-61,y+98,122,20,ink);
     text("BEST",x-30,y+108,1.16f,accent);
     number(save.record[save.mode],x+21,y+108,1.24f,white,62);
-    hit(x,y+108,122,22,Goals);
+    hit(x,y+108,122,22,ShowAchievements);
 }
 }

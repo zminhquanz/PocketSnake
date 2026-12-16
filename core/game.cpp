@@ -27,12 +27,17 @@ int randomN(int n){
     seed^=seed<<13; seed^=seed>>17; seed^=seed<<5;
     return int(seed%unsigned(n));
 }
-enum Screen {Home,Shop,Help,Ready,Playing,Pause,Dead,Reversing,Won,Missions,Standings,Options,Players,Credits};
+enum Screen {Home,Shop,Help,Ready,Playing,Pause,Dead,Reversing,Won,Missions,Standings,Options,Players,Credits,Achievements};
 enum Action {Up=1,Right,Down,Left,Enter,Back,Special,Sound,Start,Mode,Store,Guide,
     Return,Prev,Next,Purchase,Tab,Restart,Resume,PauseGame,Leave,Goals,Scores,Easy,Medium,Hard,
     Classic,Smooth,ShowThemes,ShowMaps,ShowPowers,SongList,OpenOptions,ShowSkins,
     MusicSwitch,SfxSwitch,MusicVolume,SfxVolume,View2D,View3D,PickTrack,UseGL=60,UseGPU,
-    OpenPlayers,NewUser,EditUser,DeleteUser,ConfirmDelete,EraseChar,ShowObstacles,PickUser=70,PrevOrientation=78,NextOrientation,PayRewind,PrevTheme,NextTheme,ShowCredits,NameChar=100};
+    OpenPlayers,NewUser,EditUser,DeleteUser,ConfirmDelete,EraseChar,ShowObstacles,PickUser=70,PrevOrientation=78,NextOrientation,PayRewind,PrevTheme,NextTheme,ShowCredits,ShowAchievements,
+    AchievementEasy,AchievementMedium,AchievementHard,OpenArenaSettings,PopulationAuto,PopulationLow,PopulationMedium,PopulationHigh,NameChar=100};
+constexpr char gameVersion[]="1.20.0";
+constexpr int achievementTierCount=AchievementHard-AchievementEasy+1;
+int achievementTier;
+int &populationMode();
 enum Item {Plain,Magnet,Double,Slow,MultiPoint,HeadStart,Mystery,Trail,SuperSize,Bomb,Paradise,Pollen,Helmet,Plasma};
 constexpr int powerCount=Plasma;
 struct Save{
@@ -265,6 +270,9 @@ API(state) int state(int k){
         case 27:return save.mode?0:grid::rewindPrice();
         case 28:return theme3D();
         case 29:return themeMap(theme3D());
+        case 30:return populationMode();
+        case 31:return arena::players-1;
+        case 32:return int(arena::zoom*1000);
         default:return screen;
     }
 }
@@ -313,6 +321,7 @@ void action(int a){
         if(a==Store||a==ShowObstacles){cue(SStash);category=a==Store?Themes:Obstacles;choice=equipped();screen=Shop;toast=0;}
         if(a==Guide)screen=Help;
         if(a==Goals)screen=Missions;
+        if(a==ShowAchievements){achievementTier=0;screen=Achievements;}
         break;
     case Shop:
         toast=0;
@@ -343,6 +352,12 @@ void action(int a){
         }
         break;
     case Missions:if(a==Enter||a==Back)screen=Home;break;
+    case Achievements:
+        if(a==Enter||a==Back)screen=Home;
+        else if(a>=AchievementEasy&&a<=AchievementHard)achievementTier=a-AchievementEasy;
+        else if(a==Left||a==Right)
+            achievementTier=clamp(achievementTier+(a==Left?-1:1),0,achievementTierCount-1);
+        break;
     case Help:
         if(a==ShowCredits)screen=Credits;
         else if(a==Enter||a==Back)screen=Home;
@@ -429,6 +444,7 @@ API(frame) int frame(int dt,int width,int height){
             }
             remainder+=dt;
             while(remainder>=16&&screen==Playing){arena::step();remainder-=16;}
+            arena::updateZoom(dt);
         }else grid::tick(dt);
         if((save.map==LunarBase||(!save.threeD&&save.theme==6))&&screen==Playing&&(tailAge+=dt)>=63){
             tailAge-=63;

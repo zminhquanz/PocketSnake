@@ -16,7 +16,7 @@ function draw(width,height,left=0,top=0,right=0,bottom=0){
   const quads=[];
   for(let i=0;i<data.length;i+=12){
     const [x,y,w,h,u,v,sw,sh]=data.subarray(i,i+8);
-    const q={x,y,w,h,u,v,sw,sh};
+    const q={x,y,w,h,u,v,sw,sh,opacity:data[i+11]};
     quads.push(q);
     const isText=v===376&&sw===5;
     // Moving food in the arena crosses camera edges, even behind the pause panel.
@@ -40,7 +40,7 @@ function draw(width,height,left=0,top=0,right=0,bottom=0){
     assert.equal(bg.sw,-31,'3D uses the procedural display background');
     assert(Math.abs(bg.w*width/bg.u-bg.h*height/bg.v)<.01,'3D display aspect');
   }
-  if(save[42]&&[0,1,2,9,10,11,12,13].includes(g.state())){
+  if(save[42]&&[0,1,2,9,10,11,12,13,14].includes(g.state())){
     // Procedural 3D menu grid fills the actual viewport, with square cells.
     assert(Math.abs(bg.w-1)<.0001&&Math.abs(bg.h-1)<.0001);
     const xs=quads.filter(q=>q.h>=.999&&q.w<.01);
@@ -54,11 +54,55 @@ function tap(q){
   assert(q);
   for(const type of [0,2])g.pointer(type,q.x+q.w/2,q.y+q.h/2);
 }
+const glyphs='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:.-/!?+<> ';
+function glyph(quad,char){
+  return quad.v===376&&quad.u===512+glyphs.indexOf(char)*6;
+}
+function labels(quads){
+  return quads.filter(q=>q.v===376&&q.opacity===1).map(q=>glyphs[(q.u-512)/6]).join('');
+}
+function checkHomeExtras(menu,dims){
+  const version=menu.filter(q=>q.v===376&&q.x>.65&&q.y>.85);
+  assert.equal(labels(version),'1.20.0');
+  const trophy=menu.find(q=>q.u===560&&q.v===392&&q.y<.25&&q.x>.55);
+  tap(trophy);assert.equal(g.state(),14);
+  assert.match(labels(draw(...dims)),/FIRSTARENAK\.O\./);
+  g.key(2);
+  const medium=draw(...dims);
+  assert.match(labels(medium),/COMPLETE6QUESTS/);
+  const hard=medium.find(q=>glyph(q,'H')&&q.opacity===1&&q.x>.5);
+  tap(hard);
+  const rewindBest=save[2];
+  save[2]=9999;
+  const hardPage=draw(...dims);
+  save[2]=rewindBest;
+  const hardLabels=labels(hardPage);
+  assert.match(hardLabels,/ARENA10000POINTS.*UNLOCKALLMAPS/);
+  const rewindLabel='REWIND10000POINTS';
+  assert(hardLabels.includes(rewindLabel+'9999/10000'));
+  const hardGlyphs=hardPage.filter(q=>q.v===376&&q.opacity===1);
+  const lastLetter=hardLabels.indexOf(rewindLabel)+rewindLabel.length-1;
+  const lastGlyph=hardGlyphs[lastLetter];
+  assert((hardGlyphs[lastLetter+1].x-lastGlyph.x-lastGlyph.w)*dims[0]>2);
+  g.key(4);
+  assert.match(labels(draw(...dims)),/COMPLETE6QUESTS/);
+  g.key(6);
+  const best=save[42]?menu.find(q=>glyph(q,'B')&&q.y>.65):
+                       menu.find(q=>q.u===560&&q.v===392&&q.y>.65);
+  tap(best);assert.equal(g.state(),14);
+  assert.match(labels(draw(...dims)),/FIRSTARENAK\.O\./);
+  g.key(5);
+  const scroll=menu.find(q=>q.u===896&&q.v===416);
+  tap(scroll);assert.equal(g.state(),9);
+  assert(draw(...dims).some(q=>q.u===896&&q.v===416&&q.y<.4),'quest title shows the scroll');
+  g.key(6);
+}
 for(const dims of cases)for(const theme of [2,3,4,5,6]){
   save.set([2,838,620,5780,127,127,theme,theme===2?0:theme,0,1,900,12,0]);
   g.init(27);
   save[42]=1;
   const home3d=draw(...dims);
+  checkHomeExtras(home3d,dims);
   g.key(12);g.key(83);assert.equal(g.state(),13);draw(...dims);
   g.key(6);assert.equal(g.state(),2);g.key(6);
   g.key(33);draw(...dims);g.key(6);g.key(11);
@@ -68,6 +112,7 @@ for(const dims of cases)for(const theme of [2,3,4,5,6]){
   g.key(6);g.key(21);g.key(11);g.key(68);g.key(2);draw(...dims);g.key(6);
   save[42]=0;
   const menu=draw(...dims);
+  checkHomeExtras(menu,dims);
   g.key(62);draw(...dims);g.key(63);draw(...dims);g.key(6);g.key(6);
   tap(menu.find(q=>q.u===624&&q.v===416));assert.equal(g.state(),11);draw(...dims);
   g.key(32);draw(...dims);g.key(6);g.key(6);
@@ -77,7 +122,7 @@ for(const dims of cases)for(const theme of [2,3,4,5,6]){
   g.key(5);assert.equal(g.state(),2);
   g.key(6);
   // Immediately tapping a different screen must not use the old help panel's hitboxes.
-  tap(menu.find(q=>q.u===560&&q.v===392));
+  tap(menu.find(q=>q.u===896&&q.v===416));
   assert.equal(g.state(),9);draw(...dims);
   g.key(6);g.key(11);draw(...dims);g.key(3);draw(...dims);g.key(3);
   for(let i=0;i<13;i++){draw(...dims);g.key(2);}

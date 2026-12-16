@@ -6,13 +6,13 @@ int platform,active=1,request,failed;
 API(renderer) void renderer(int host,int current,int unavailable){
     platform=host;active=current;failed=unavailable;request=0;
 }
-bool list;
+bool list,populationPanel;
 int cursor,drag,focus;
 constexpr int actions[]={MusicSwitch,MusicVolume,SongList,SfxSwitch,SfxVolume,NextTheme,NextOrientation,View2D,UseGL,Return};
 constexpr int rows=sizeof(actions)/sizeof(actions[0]);
 constexpr int trackLeft=-81,trackWidth=124;
 void open(){
-    previous=screen;screen=Options;list=false;drag=held=boost=0;steering=false;
+    previous=screen;screen=Options;list=populationPanel=false;drag=held=boost=0;steering=false;
     focus=rows-1;cue(SButton);
 }
 int &volume(int action){return action==MusicVolume?save.musicVolume:save.sfxVolume;}
@@ -29,6 +29,13 @@ void moveFocus(int step){
 }
 void handle(int a){
     drag=0;
+    if(a==OpenArenaSettings){populationPanel=true;return;}
+    if(populationPanel){
+        if(a>=PopulationAuto&&a<=PopulationHigh)populationMode()=a-PopulationAuto;
+        if(a==Left||a==Right)populationMode()=clamp(populationMode()+(a==Left?-1:1),0,3);
+        if(a==Back||a==Return||a==Enter)populationPanel=false;
+        return;
+    }
     if(list){
         if(a==Up||a==Left)cursor=(cursor+trackCount-1)%trackCount;
         if(a==Down||a==Right||a==Tab)cursor=(cursor+1)%trackCount;
@@ -49,7 +56,7 @@ void handle(int a){
             if(current==SfxVolume)cue(SFruit);
             return;
         }
-        if(current==Return)return;
+        if(current==Return){if(a==Right)populationPanel=true;return;}
         if(current==NextTheme)a=a==Right?NextTheme:PrevTheme;
         else if(current==NextOrientation)a=a==Right?NextOrientation:PrevOrientation;
         else if(current==UseGL)a=a==Right?UseGPU:UseGL;

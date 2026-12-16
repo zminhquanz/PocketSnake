@@ -278,7 +278,9 @@ async function start(){
       g.insets(pad('Left'),pad('Top'),pad('Right'),pad('Bottom'));
       resized=false;
     }
+    const cpuStart=performance.now();
     const n=g.frame(Math.round(t-last),w,h);last=t;
+    g.cpuSample?.(performance.now()-cpuStart);
     render(new Uint8Array(g.memory.buffer,g.buffer(),n*48),n);
     if(!message.hidden)message.hidden=true;
     const request=g.state(18);

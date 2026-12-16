@@ -15,7 +15,9 @@ struct Book {
     int trails[capacity];
     int orientation;
     int uiThemes[capacity];
+    int population;
 } book;
+constexpr int themeBookSize=__builtin_offsetof(Book,population);
 constexpr int orientationBookSize=__builtin_offsetof(Book,uiThemes);
 static_assert(orientationBookSize==1288);
 constexpr int trailBookSize=__builtin_offsetof(Book,orientation);
@@ -151,18 +153,19 @@ API(playersData) int playersData(){
 API(playersSize) int playersSize(){return sizeof(users::book);}
 API(init) void init(int n){
     prepare(n);
-    users::book={users::magic,1,0,{{save,{"PLAYER 1"},0}},{{1,0}},{},{},0,{}};
+    users::book={users::magic,1,0,{{save,{"PLAYER 1"},0}},{{1,0}},{},{},0,{},0};
 }
 API(loadPlayers) int loadPlayers(int n,int bytes){
     using namespace users;
     seed=n?unsigned(n):1;
-    if(bytes==sizeof(Book)||bytes==orientationBookSize||bytes==trailBookSize||bytes==appearanceBookSize||bytes==challengeBookSize||bytes==oldBookSize){
+    if(bytes==sizeof(Book)||bytes==themeBookSize||bytes==orientationBookSize||bytes==trailBookSize||bytes==appearanceBookSize||bytes==challengeBookSize||bytes==oldBookSize){
+        if(bytes<int(sizeof(Book))||book.population<0||book.population>3)book.population=0;
         if(bytes<orientationBookSize||book.orientation<0||book.orientation>2)book.orientation=0;
         if(book.tag!=magic||book.count<1||book.count>capacity||
            book.active<0||book.active>=book.count)return 0;
         for(int i=0;i<book.count;i++)if(!valid(book.entries[i]))return 0;
         for(int i=0;i<book.count;i++){
-            if(bytes!=sizeof(Book)||!canUseTheme(book.uiThemes[i],book.entries[i].data.maps))
+            if(bytes<themeBookSize||!canUseTheme(book.uiThemes[i],book.entries[i].data.maps))
                 book.uiThemes[i]=0;
             if(bytes<appearanceBookSize)book.looks[i]={};
             book.trails[i]=bytes>=trailBookSize?clamp(book.trails[i],0,1000000):0;
@@ -182,3 +185,4 @@ API(loadPlayers) int loadPlayers(int n,int bytes){
     }
     return 1;
 }
+int &populationMode(){return users::book.population;}

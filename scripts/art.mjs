@@ -191,6 +191,8 @@ for(let frame=0;frame<8;frame++){
    dot(px,py,0xffffff);dot(px-Math.sign(Math.sin(a)),py+Math.sign(Math.cos(a)),0xffffff);
  }
 }
+// Quest scroll, slot 52.
+sprite(384,160,'....kkkkkkkkkk../...kwwwwwwwwyyk./...kwyyyyyyyyyk./...kwwwwwwyyyyk./..kwwwwwwyyykk../..kwwdddyyykk.../..kwwwwyyyyk..../..kwwdddyyyk..../..kwwwwyyyyk..../..kwwdddyyyk..../..kwwwwyyyyk..../.kwwyyyyyyyk..../kwwyyyyyyyyyk.../kyyyyyyyyyyyk.../.kkkkkkkkkkk....',{d:0xc49057});
 // Curled tail and expressive mascot.
 sprite(0,160,'..........kkkkkkkk/........kkggggggggkk/.......kggggggggggggk/......kgggwwgggggggggk/.....kgggwwgggggggggggk/.....kgggggggggggggggggk/....kggggggggggggggggggk/....kggggggggggggkkkggggk/....kgggggggggggkwwwkgggk/...kggggggggggggkwkkkgggk/..kgggggggggggggkkkkkgggk/.kggggggggggggggkkkkkgggk/kggggggggggggggggkkkggggk/kggkkgggkkgggggggggpppgsk/kggkkgggkkgggggggggpppssk/kggggggggggggggggggggsssk/kggggggggggggggkkgggsssdk/.kssssssssssskkgggsssssdk/..kkkkkkkkkkkggggssssssdk/....kyyyyyyyyyyyyysssssdk/.....kwwwwwwwwwwyysssssdk/......kkwwwwwwwyyssggssdk/........kkkkkwyyyssgggssdk/............kwwyyssgggssdk/............kyyyysssggssdk/............kwwwyyssssssdk/............kwwwyyssssssdk/............kyyyyyssssssdk/............kkkkkkkkkkkkkk');
 sprite(32,160,'.........kkkk/.......kkgggk/......kggggsk/......kgggssk/..kkkkgggsssk/.kggggggsssdk/kggggggsssdk/kggggssssdk/ksssssssdk/kddddddkk/.kkkkkk');

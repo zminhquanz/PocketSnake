@@ -22,7 +22,7 @@ function game(seed=123){
   const g=game();
   assert.equal(g.state(),home);
   g.click(445,26);assert.equal(g.state(),help);
-  g.key(6);g.click(95,26);assert.equal(g.state(),9);
+  g.key(6);g.click(203,219);assert.equal(g.state(),9);
   g.key(6);g.click(240,185);assert.equal(g.state(),ready);
   g.key(4);g.advance(300);
   assert.equal(g.state(5),6*20+1,'reverse into neck must be ignored');
@@ -41,7 +41,7 @@ function game(seed=123){
 }
 {
   const g=game();
-  g.click(240,219);assert.equal(g.state(),shop);
+  g.click(277,219);assert.equal(g.state(),shop);
   g.key(2);g.key(5);assert.equal(g.save[6],0);
   g.save[1]=290;g.key(5);assert.equal(g.save[6],1);assert.equal(g.save[1],190);
   g.key(5);assert.equal(g.save[1],190);
@@ -76,7 +76,7 @@ for(let difficulty=0;difficulty<3;difficulty++){
   const g=game(123);
   g.key(2);g.click(240+54*(difficulty-1),150);
   assert.equal(g.state(8),difficulty);
-  g.key(5);assert.equal(g.state(10),1920);
+  g.key(5);assert.equal(g.state(10),3840);
   assert.equal(g.state(6),101);
   for(let i=0;i<101;i++)assert.equal(g.standing(i,1),0);
   g.key(2);g.advance(1300);
@@ -123,7 +123,7 @@ assert.notDeepEqual(samples[1],samples[2]);
     }
   }
   assert(respawned>0,'bots respawn with their score');
-  g.advance(16000);assert.equal(g.state(),dead);
+  g.advance(32000);assert.equal(g.state(),dead);
   g.key(23);assert.equal(g.state(),10);g.key(5);assert.equal(g.state(),dead);
 }
 for(let i=1;i<=40;i++){

@@ -3,7 +3,7 @@ void avatar(int id,int x,int y,int size){
     pixelSegment(x,y,size,{1,0},id,1,id?skins[id].color:0xb0f650);
 }
 void badge(){
-    int w=min(108,W-162),x=clamp(CX,98+w/2,W-63-w/2);
+    int w=min(108,W-157),x=clamp(CX,69+w/2,W-88-w/2);
     frameBox(x-w/2,10,w,18,panel,edgeColor);
     hit(x,19,w+4,23,OpenPlayers);
     if(writeFailed)text("!",x-w/2+11,19,1.6f,gold);

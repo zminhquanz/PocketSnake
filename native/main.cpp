@@ -289,7 +289,7 @@ struct Display{
     }
 };
 
-static int run(bool smoke,bool smokeGPU){
+static int run(bool smoke,bool smokeGPU,bool smokeHigh){
 #ifdef _WIN32
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS,"permonitorv2");
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_SCALING,"1");
@@ -389,6 +389,7 @@ static int run(bool smoke,bool smokeGPU){
     bool running=true;
     int index=0,probePosition=0;
     Uint64 arenaTime=0;
+    auto cpuSample=game.find("cpuSample");
     Uint32 last=SDL_GetTicks();
     while(running){
         SDL_Window *win=display.win;
@@ -434,8 +435,9 @@ static int run(bool smoke,bool smokeGPU){
         check(m3_CallV(game.insets,safe[0].load(),safe[1].load(),safe[2].load(),safe[3].load()));
 #endif
         Uint32 now=SDL_GetTicks();int dt=int(now-last);last=now;
-        Uint64 start=smoke?SDL_GetPerformanceCounter():0;
+        Uint64 start=SDL_GetPerformanceCounter();
         int n=game.result(game.frame,smoke?(index<96?100:16):dt,w,h);
+        if(!smoke)check(m3_CallV(cpuSample,float(1000.*(SDL_GetPerformanceCounter()-start)/SDL_GetPerformanceFrequency())));
         if(smoke&&index>=96&&index<346)arenaTime+=SDL_GetPerformanceCounter()-start;
         if(n<1||n>4096)throw std::runtime_error("Invalid instance count");
         auto data=game.bytes(game.data,n*48);
@@ -508,8 +510,9 @@ static int run(bool smoke,bool smokeGPU){
             }
             if(index==95){
                 check(m3_CallV(game.key,20));check(m3_CallV(game.key,21));
+                if(smokeHigh)for(int a:{33,88,92,6,6})check(m3_CallV(game.key,a));
                 check(m3_CallV(game.key,2));check(m3_CallV(game.key,26));check(m3_CallV(game.key,5));
-                if(game.result(game.state,6)!=101||game.result(game.state,8)!=2)
+                if(game.result(game.state,6)!=(smokeHigh?1001:101)||game.result(game.state,8)!=2)
                     throw std::runtime_error("Arena population or difficulty failed");
                 check(m3_CallV(game.key,2));
             }
@@ -523,7 +526,7 @@ static int run(bool smoke,bool smokeGPU){
             if(index==345)check(m3_CallV(game.key,23));
             if(index==346)check(m3_CallV(game.key,4));
             if(++index==348){
-                if(game.result(game.state,0)!=10||game.result(game.state,9)!=9||(!display.gpu&&glGetError()!=GL_NO_ERROR))
+                if(game.result(game.state,0)!=10||game.result(game.state,9)!=(smokeHigh?99:9)||(!display.gpu&&glGetError()!=GL_NO_ERROR))
                     throw std::runtime_error("Leaderboard failed");
                 if(auto log=SDL_RWFromFile("arena-ms.txt","wb")){
                     std::string ms=std::to_string(1000.*arenaTime/SDL_GetPerformanceFrequency()/250.);
@@ -547,8 +550,9 @@ static int run(bool smoke,bool smokeGPU){
 }
 int SDL_main(int argc,char** argv){
     bool smokeGPU=argc>1&&!std::strcmp(argv[1],"--smoke-gpu");
-    bool smoke=smokeGPU||(argc>1&&!std::strcmp(argv[1],"--smoke"));
-    try {int result=run(smoke,smokeGPU);SDL_Quit();return result;}
+    bool smokeHigh=argc>1&&!std::strcmp(argv[1],"--smoke-high");
+    bool smoke=smokeGPU||smokeHigh||(argc>1&&!std::strcmp(argv[1],"--smoke"));
+    try {int result=run(smoke,smokeGPU,smokeHigh);SDL_Quit();return result;}
     catch(const std::exception& e){
         if(smoke){if(auto f=SDL_RWFromFile("smoke-error.txt","wb")){
             SDL_RWwrite(f,e.what(),1,std::strlen(e.what()));SDL_RWclose(f);

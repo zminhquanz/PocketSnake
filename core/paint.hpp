@@ -6,6 +6,7 @@ Screen paintedScreen;
 int paintedMode;
 API(buffer) int buffer(){return (int)quads;}
 constexpr int gold=0xffda61;
+constexpr int questIcon=52;
 int white,ink,lavender,accent,panel,edgeColor,buttonShadow,theme,uiMap;
 void selectPalette(){
     bool preview=screen==Shop&&category==Themes;
@@ -79,8 +80,14 @@ void button(int a,int x,int y,int w,int h,const char*label,bool primary=false,in
     hit(x,y,w+3,h+4,a);
     frameBox(left,top,w,h,primary?accent:panel,primary?buttonShadow:edgeColor);
     rect(left+3,top+1,w-6,1,white,primary?.75f:.22f);
-    if(sym>=0)icon(sym,x-(label?length(label)*z*3+4:0),y+1,15,primary?ink:0xffffff);
-    if(label)text(label,x+(sym>=0?9:0),y,z,primary?ink:white,!primary);
+    float textWidth=label?(length(label)*6-1)*z:0;
+    if(label&&sym>=0){
+        z=min(z,(w-26.f)/(length(label)*6-1));
+        textWidth=(length(label)*6-1)*z;
+    }
+    float groupLeft=x-(textWidth+(sym>=0&&label?19:0))*.5f;
+    if(sym>=0)icon(sym,label?groupLeft+7.5f:x,y+1,15,primary?ink:0xffffff);
+    if(label)text(label,groupLeft+(sym>=0?19:0)+textWidth*.5f,y,z,primary?ink:white,!primary);
 }
 void currency(float x,float y,float size){
     if(save.threeD)quad(x-size*.75f,y-size*.5625f,size*1.5f,size*1.125f,512,488,32,24,accent);
@@ -121,9 +128,16 @@ void landscape(){
 }
 void pixelSegment(float,float,float,Vec,int,int,int);
 #include "player_ui.hpp"
+void homeVersion(){
+    constexpr float scale=.95f;
+    float width=(length(gameVersion)*6-1)*scale;
+    cut(W-width-13,H-17,width+8,13,ink);
+    text(gameVersion,W-9-width*.5f,H-11,scale,lavender,false);
+}
 void home(){
     users::badge();
     wallet();button(OpenOptions,W-46,19,21,19,nullptr,false,35);
+    button(ShowAchievements,W-73,19,21,19,nullptr,false,3);
     button(Guide,W-19,19,21,19,nullptr,false,6);
     int y=CY-(CY<151?67:72);
     float z=min(CY<151?.61f:.74f,(W-18)/256.f);
@@ -142,7 +156,7 @@ void home(){
     if(!save.mode&&challenge().active){
         text("REWIND",CX+9,my-5,1.18f);
         text(challenges[challenge().active].name,CX+9,my+5,.92f,accent);
-    }else text(save.mode?"ARENA 100":"REWIND",CX+9,my,save.mode?1.22f:1.55f);
+    }else text(save.mode?"ARENA":"REWIND",CX+9,my,save.mode?1.22f:1.55f);
     text("<",CX-60,my,1.45f,accent);text(">",CX+60,my,1.45f,accent);
     hit(CX,my,146,28,Mode);
     if(save.mode){
@@ -155,13 +169,75 @@ void home(){
     int py=CY+50;
     button(Start,CX,py,142,30,"PLAY",true,-1,2.35f);
     for(int i=0;i<9;i++)rect(CX-42+i,py-8+i,1,17-i*2,ink);
-    button(Store,CX,py+34,142,22,"SHOP",false,7,1.55f);
-    button(Goals,83,19,21,19,nullptr,false,3);
+    button(Goals,CX-37,py+34,68,22,"QUESTS",false,questIcon,1.28f);
+    button(Store,CX+37,py+34,68,22,"SHOP",false,7,1.28f);
     {
         cut(CX-46,py+51,92,17,ink);
         icon(3,CX-35,py+59,13);text("BEST",CX-11,py+59,1.1f,gold);
         number(save.record[save.mode],CX+22,py+59,1.15f,white,36);
-        hit(CX,py+59,92,19,Goals);
+        hit(CX,py+59,92,19,ShowAchievements);
+    }
+}
+void achievements(){
+    frameBox(CX-103,CY-112,206,221,panel,edgeColor);
+    icon(3,CX-81,CY-94,16);
+    text("ACHIEVEMENTS",CX+7,CY-94,1.65f,gold);
+    for(int mode=0;mode<2;mode++){
+        int x=CX+(mode?48:-48);
+        cut(x-46,CY-79,92,34,ink);
+        text(mode?"ARENA BEST":"REWIND BEST",x,CY-69,1.05f,lavender);
+        number(save.record[mode],x,CY-55,1.55f,white,79);
+    }
+    constexpr const char* tiers[]={"EASY","MEDIUM","HARD"};
+    static_assert(sizeof(tiers)/sizeof(tiers[0])==achievementTierCount);
+    for(int tier=0;tier<achievementTierCount;tier++)
+        button(AchievementEasy+tier,CX+(tier-1)*64,CY-29,58,20,tiers[tier],tier==achievementTier,-1,1.08f);
+
+    int mapsUnlocked=0;
+    for(int i=0;i<mapCount;i++)mapsUnlocked+=(save.maps>>i)&1;
+    struct Milestone{const char* label;int value,target;};
+    const Milestone milestones[achievementTierCount][4]={
+        {{"COLLECT 10 FOOD",save.total,10},{"REWIND 100 POINTS",save.record[0],100},
+         {"ARENA 100 POINTS",save.record[1],100},{"FIRST ARENA K.O.",save.kos,1}},
+        {{"COLLECT 100 FOOD",save.total,100},{"REWIND 1000 POINTS",save.record[0],1000},
+         {"10 ARENA K.O.",save.kos,10},{"COMPLETE 6 QUESTS",save.completed,6}},
+        {{"COLLECT 1000 FOOD",save.total,1000},{"REWIND 10000 POINTS",save.record[0],10000},
+         {"ARENA 10000 POINTS",save.record[1],10000},{"UNLOCK ALL MAPS",mapsUnlocked,mapCount}}
+    };
+    int y=CY-4;
+    for(const auto &milestone:milestones[achievementTier]){
+        int current=min(milestone.value,milestone.target);
+        bool earned=current==milestone.target;
+        cut(CX-94,y-8,188,17,ink);
+        float labelWidth=length(milestone.label)*6-1;
+        float labelScale=min(1.02f,104.f/labelWidth);
+        text(milestone.label,CX-87+labelWidth*labelScale/2,y,labelScale,white);
+        if(earned)text("EARNED",CX+61,y,1.05f,accent);
+        else{
+            number(current,CX+38,y,1.05f,lavender,29);
+            text("/",CX+55,y,1,lavender);
+            number(milestone.target,CX+75,y,1.05f,lavender,29);
+        }
+        y+=23;
+    }
+    button(Return,CX,CY+90,112,20,"DONE",true);
+}
+int questObjectiveIcon(quests::Event event){
+    using namespace quests;
+    switch(event){
+    case Score:case RunScore:return 3;
+    case CrashRewind:return 8;
+    case Crash:case CrashRange:return powers[Helmet-1].icon;
+    case Box:return powers[Mystery-1].icon;
+    case FinishTrail:return powers[Trail-1].icon;
+    case EmptyMagnet:case MagnetFood:return powers[Magnet-1].icon;
+    case Multiplier:return powers[Double-1].icon;
+    case Snail:return powers[Slow-1].icon;
+    case Super:return powers[SuperSize-1].icon;
+    case Multi:case RunMulti:return powers[MultiPoint-1].icon;
+    case BombFood:return powers[Bomb-1].icon;
+    case Pollinator:case Planted:return powers[Pollen-1].icon;
+    default:return questIcon;
     }
 }
 void missions(){
@@ -169,7 +245,7 @@ void missions(){
     wallet();
     int x=CX,y=CY;
     frameBox(x-102,y-100,204,219,panel,edgeColor);
-    icon(3,x-49,y-86,14);text("QUESTS",x,y-86,1.85f,gold);
+    icon(questIcon,x-49,y-86,17);text("QUESTS",x,y-86,1.85f,gold);
     cut(x-94,y-74,188,28,ink);
     text("PTS / FOOD",x-54,y-66,1,lavender);
     number(save.mode?foodValue():foodValue()+strength(Double)-1,x-54,y-54,1.35f,accent,65);
@@ -190,7 +266,9 @@ void missions(){
         int top=y-42+i*39;
         const auto &g=active(i);
         cut(x-94,top,188,36,ink);
-        text(complete(i)?"DONE":"REWIND ONLY",x-50,top+7,1,accent);
+        if(g.event==Food||g.event==RunFood)currency(x-83,top+7,11);
+        else icon(questObjectiveIcon(g.event),x-83,top+7,11);
+        text(complete(i)?"DONE":"REWIND ONLY",x-43,top+7,1,accent);
         text("+",x+32,top+7,1,gold);
         number(g.low,x+42,top+7,1,gold);text("-",x+52,top+7,1,gold);
         number(g.high,x+63,top+7,1,gold);currency(x+80,top+7,12);
@@ -349,7 +427,7 @@ void shop(){
 void help(){
     frameBox(CX-104,CY-117,208,234,panel,edgeColor);
     text("HOW TO PLAY",CX,CY-96,1.8f,accent);
-    const char* lines[]={"REWIND","SWIPE OR USE WASD / ARROWS","AFTER CRASH TAP OR SPACE","PAY FOOD OR USE BOX GIFT","ARENA 100 / L FOR SCORES","DRAG OR USE MOVEMENT KEYS","HOLD SPACE OR BOOST TO DASH","CUT OFF BOTS. AVOID WALLS.","1 FOOD +1 SHOP CREDIT","TROPHY FOR QUESTS"};
+    const char* lines[]={"REWIND","SWIPE OR USE WASD / ARROWS","AFTER CRASH TAP OR SPACE","PAY FOOD OR USE BOX GIFT","ARENA / L FOR SCORES","DRAG OR USE MOVEMENT KEYS","HOLD SPACE OR BOOST TO DASH","CUT OFF BOTS. AVOID WALLS.","1 FOOD +1 SHOP CREDIT","TROPHY FOR ACHIEVEMENTS"};
     for(int i=0;i<10;i++)text(lines[i],CX,CY-72+i*13+(i/4)*5,1.08f,i==0||i==4?gold:white);
     for(int i=0;i<3;i++){
         icon(12+i,CX-83+i*61,CY+72,13);
@@ -591,8 +669,8 @@ void label(int id,float x,float y,float z,int color){
         const char* name=users::current().name.value;
         text(name,x,y,min(z,43.f/(length(name)*6-1)),color);return;
     }
-    char name[]="BOT 000";
-    name[4]+=id/100;name[5]+=id/10%10;name[6]+=id%10;
+    char name[]="BOT 0000";
+    name[4]+=id/1000;name[5]+=id/100%10;name[6]+=id/10%10;name[7]+=id%10;
     text(name,x,y,z,color);
 }
 void scoreRow(int id,int y){
@@ -611,7 +689,7 @@ void standings(){
     frameBox(CX-108,CY-125,216,248,panel,edgeColor);
     icon(3,CX-73,CY-110,14);text("LEADERBOARD",CX,CY-110,1.75f,gold);
     text(levels[save.difficulty],CX-66,CY-93,1,accent);
-    text("100 BOTS",CX,CY-93,1,lavender);
+    number(players-1,CX-10,CY-93,1,lavender,29);text("BOTS",CX+17,CY-93,1,lavender);
     text(previous==Dead?"FINAL":"PAUSED",CX+69,CY-93,1,lavender);
     int y=CY-77;
     text("RANK",CX-87,y,.95f,lavender);text("SNAKE",CX-36,y,1,lavender);
@@ -629,7 +707,8 @@ void standings(){
     }
     cut(CX-102,CY+62,204,17,ink);scoreRow(0,CY+70);
     button(Prev,CX-87,CY+100,25,22,"<");
-    number(page+1,CX-58,CY+100,1.15f,gold);text("/ 10",CX-36,CY+100,1);
+    number(page+1,CX-61,CY+100,1.1f,gold,19);text("/",CX-46,CY+100,1);
+    number(pages,CX-31,CY+100,1,white,17);
     button(Next,CX-7,CY+100,25,22,">");
     button(Scores,CX+58,CY+100,78,22,"BACK",true);
 }
@@ -651,8 +730,9 @@ void arenaHud(){
         number(snakes[id].score,x+24,54+i*12,.94f,white,width-54);
     }
     int bottom=54+lines*12;
-    text("RANK",x-20,bottom,.93f,accent);
-    number(rank[0],x+4,bottom,.94f,accent);text("/101",x+24,bottom,.88f);
+    text("RANK",x-27,bottom,.8f,accent);
+    number(rank[0],x-5,bottom,.85f,accent,21);text("/",x+10,bottom,.85f);
+    number(players,x+26,bottom,.85f,white,23);
     int size=wide?57:43;
     int mx=10,my=34;
     frameBox(mx,my,size,size,ink,edgeColor);
@@ -670,7 +750,7 @@ void arenaHud(){
 }
 void arenaView(){
     using namespace arena;
-    float z=max(1.f,min(W,H-38)/230.f);
+    float z=max(1.f,min(W,H-38)/230.f)*zoom;
     Vec head=snakes[0].pos[0];
     float x=CX-head.x*z,y=CY-head.y*z;
     float span=extent*z;
@@ -691,16 +771,18 @@ void arenaView(){
     });
     sparkle(x,y,z);
     for(int j=players-1;j>=0;--j){
-        auto &w=snakes[j];if(!w.n||(j&&count>2850))continue;
+        // Reserve room for the player, 1000 minimap markers and HUD controls.
+        auto &w=snakes[j];if(!w.n||(j&&count>2400))continue;
         Vec d=w.pos[0]-head;
-        if(absf(d.x)>rangeX/z+4*w.n+20||absf(d.y)>rangeY/z+4*w.n+20)continue;
+        if(absf(d.x)>rangeX/z+7*w.n+20||absf(d.y)>rangeY/z+7*w.n+20)continue;
+        float bodyZ=z*bodyScale(w.n);
         int skin=j?0:save.skin;
         int color=j?wormColor(j):playerColor(save.map);
         bool square=j?projecting:squareSnake();
         if(projecting&&!square){
             auto point=[&](int i){return Vec{x,y}+w.pos[i]*z;};
             if(w.fast)glow(point(0).x,point(0).y,12*z,color,.52f);
-            snake3d::sweep(w.n,point,w.heading,9.5f*z,skin,color,screen==Playing);
+            snake3d::sweep(w.n,point,w.heading,9.5f*bodyZ,skin,color,screen==Playing);
             continue;
         }
         for(int i=w.n-1;i>=0;i--){
@@ -712,10 +794,10 @@ void arenaView(){
             dir=dir.unit();
             int role=part(i,w.n);
             if(square){
-                quad(a-6*z,b-6*z,12*z,12*z,dir.x,dir.y,-26,4*save.map+role,color);
+                quad(a-6*bodyZ,b-6*bodyZ,12*bodyZ,12*bodyZ,dir.x,dir.y,-26,4*save.map+role,color);
             }else{
-                if(!j&&!i)tongue(a,b,11.f*z,dir);
-                pixelSegment(a,b,(i?8.55f:11.f)*z,dir,skin,role,color);
+                if(!j&&!i)tongue(a,b,11.f*bodyZ,dir);
+                pixelSegment(a,b,(i?8.55f:11.f)*bodyZ,dir,skin,role,color);
             }
             if(!i){
                 float ly=(projecting?screenY(b)-3*z:b)-11*z;
@@ -800,17 +882,18 @@ void paint(){
     paintedScreen=screen;paintedMode=save.mode;
     count=nHits=0;selectPalette();
     pitchCos=save.mode?.82f:1.f;
-    if(screen==Home&&save.threeD){menu3d::home();return;}
+    if(screen==Home&&save.threeD){menu3d::home();homeVersion();return;}
     if(!save.threeD)landscape();
-    else if(screen==Options||screen==Players||screen==Help||screen==Credits||screen==Missions||screen==Standings||screen==Shop)
+    else if(screen==Options||screen==Players||screen==Help||screen==Credits||screen==Achievements||screen==Missions||screen==Standings||screen==Shop)
         menu3d::backdrop();
-    if(screen==Home){home();return;}
+    if(screen==Home){home();homeVersion();return;}
     if(screen==Players){users::popup();return;}
     if(screen==Options){options::popup();return;}
     if(screen==Standings){standings();return;}
     if(screen==Shop){shop();return;}
     if(screen==Help){help();return;}
     if(screen==Credits){credits();return;}
+    if(screen==Achievements){achievements();return;}
     if(screen==Missions){missions();return;}
     if(save.threeD){
         Vec p=view.local(0,0);
