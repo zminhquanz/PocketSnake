@@ -78,7 +78,7 @@ bool canUseTheme(int id,int mapsOwned,int themesOwned){
 }
 int themeMap(int id){return id?id-1:save.map;}
 const char *themeName(int id){return premiumTheme(id)?premiumThemes[id-mapCount-1].name:id?displays[id-1].name:"DEFAULT";}
-const char *mapName(int i){return save.threeD?displays[i].name:maps[i].name;}
+const char *mapName(int i){return save.viewMode?displays[i].name:maps[i].name;}
 struct Skin {const char *name; int price,color,shade;};
 constexpr Skin skins[]={
     {"POCKET",0,0,0},
@@ -101,7 +101,7 @@ constexpr Challenge challenges[layoutCount]={
 struct ChallengeSave {int owned,active;};
 ChallengeSave &challenge();
 enum Department {Themes,Maps,Powers,Skins,Obstacles,departmentCount};
-bool themeShop(){return save.threeD&&category==Themes;}
+bool themeShop(){return save.viewMode&&category==Themes;}
 constexpr int maxLevel=5;
 constexpr int upgradeCosts[]={100,180,300,480};
 int& level(int i){return i<3?save.level[i]:save.moreLevels[i-3];}

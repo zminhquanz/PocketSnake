@@ -28,7 +28,7 @@ for(let i=0;i<12;i++){
   tap(0,-48);tap(0,-91+i*17);assert.equal(g.state(11),i+1);
 }
 key(8);assert.equal(g.state(15),0);assert.equal(g.state(11),0);key(8);
-tap(60,41);
+tap(17,41);
 for(let host=0;host<3;host++){
   g.renderer(host,1,0);draw();tap(60,65);
   assert.equal(g.state(18),2);assert.equal(g.state(19),1);

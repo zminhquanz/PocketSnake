@@ -534,6 +534,10 @@ static int run(bool smoke,bool smokeGPU,bool smokeHigh){
             if(index>=96&&index<346&&game.result(game.state,0)==6){
                 check(m3_CallV(game.key,5));check(m3_CallV(game.key,2));
             }
+            if(index==150){
+                // Exercise the Low-poly materials in both rendering backends.
+                for(int a:{33,99,6})check(m3_CallV(game.key,a));
+            }
             if(index==218){
                 // Check the 2D sprite path in the second half of the smoke run.
                 for(int a:{33,39,6})check(m3_CallV(game.key,a));

@@ -6,12 +6,12 @@ void channel(int x,int y,bool music){
     text(music?"MUSIC":"SFX",x-(music?46:53),y,1.3f);
     button(music?MusicSwitch:SfxSwitch,x+64,y,42,15,on?"ON":"OFF",on,-1,1.08f);
     int start=x+trackLeft,fill=level*trackWidth/100;
-    y+=save.threeD?18:19;
-    hit(start+trackWidth/2,y,trackWidth+16,save.threeD?16:19,music?MusicVolume:SfxVolume);
+    y+=save.viewMode?18:19;
+    hit(start+trackWidth/2,y,trackWidth+16,save.viewMode?16:19,music?MusicVolume:SfxVolume);
     rect(start-2,y-4,trackWidth+4,8,ink);
     rect(start,y-2,trackWidth,4,edgeColor);
     if(fill)rect(start,y-2,fill,4,on?accent:lavender);
-    if(save.threeD)solidPanel(start+fill-3,y-5,6,10,on?white:lavender,.8f);
+    if(save.viewMode)solidPanel(start+fill-3,y-5,6,10,on?white:lavender,.8f);
     else{
         rect(start+fill-5,y-7,10,14,ink);
         rect(start+fill-3,y-5,6,10,on?white:lavender);
@@ -38,12 +38,12 @@ void popup(){
     }
     if(list){
         text("MUSIC TRACK",x-9,y-109,1.36f,gold);
-        if(save.threeD)button(Back,x+84,y-109,18,16,"X",false,-1,1.25f);
+        if(save.viewMode)button(Back,x+84,y-109,18,16,"X",false,-1,1.25f);
         else{text("X",x+84,y-109,1.25f);hit(x+84,y-109,24,18,Back);}
         for(int i=0;i<trackCount;i++){
-            int row=y-(save.threeD?87:91)+i*17;
+            int row=y-(save.viewMode?87:91)+i*17;
             bool active=cursor==i;
-            if(save.threeD)solidPanel(x-94,row-7,188,13,active?accent:ink,.7f);
+            if(save.viewMode)solidPanel(x-94,row-7,188,13,active?accent:ink,.7f);
             else rect(x-94,row-8,188,16,active?accent:ink,active?1.f:i%2?.48f:.75f);
             if(save.song==i)icon(34,x-80,row,11,active?ink:accent);
             text(trackNames[i],x,row,1.15f,active?ink:white,!active);
@@ -56,11 +56,11 @@ void popup(){
     constexpr int flat[]={-87,-68,-48,-26,-7,15,41,65,104};
     constexpr int depth[]={-91,-73,-51,-27,-9,21,45,69,104};
     static_assert(sizeof(flat)/sizeof(flat[0])==rows&&sizeof(flat)==sizeof(depth));
-    const int *rowY=save.threeD?depth:flat;
+    const int *rowY=save.viewMode?depth:flat;
     int song=y+rowY[2],rotation=y+rowY[5],camera=y+rowY[6],api=y+rowY[7];
     cut(x-94,y+rowY[0]-10,188,rowY[2]-rowY[0]+21,ink);
     channel(x,y+rowY[0],true);
-    button(SongList,x,song,166,save.threeD?15:17,nullptr);
+    button(SongList,x,song,166,save.viewMode?15:17,nullptr);
     icon(34,x-69,song,12,accent);
     text(trackNames[save.song],x,song,1.1f);
     for(int i=0;i<5;i++)rect(x+65+i,song-2+i,9-i*2,1,accent);
@@ -70,21 +70,22 @@ void popup(){
         text(label,x-56,at,1);
         button(prev,x-11,at,14,17,"<",false,-1,1.1f);
         button(next,x+84,at,14,17,">",false,-1,1.1f);
-        if(save.threeD)solidPanel(x+7,at-8,60,17,ink,.7f);
+        if(save.viewMode)solidPanel(x+7,at-8,60,17,ink,.7f);
         text(value,x+37,at,min(1.06f,54.f/(length(value)*6-1)),accent);
         hit(x+37,at,60,18,next);
     };
     selector(rotation,"ORIENTATION",orientation()==1?"LANDSCAPE":orientation()==2?"PORTRAIT":"AUTO",PrevOrientation,NextOrientation);
     text("VIEW",x-64,camera,1.15f);
-    button(View2D,x-6,camera,57,17,"2D",!save.threeD,-1,1.17f);
-    button(View3D,x+60,camera,57,17,"3D",save.threeD,-1,1.17f);
+    button(View2D,x-18,camera,30,17,"2D",save.viewMode==FlatView,-1,1.17f);
+    button(View3D,x+17,camera,30,17,"3D",save.viewMode==DepthView,-1,1.17f);
+    button(ViewLowPoly,x+67,camera,60,17,"LOW-POLY",isLowPoly(),-1,1.12f);
     text("API",x-67,api,1.15f);
     button(UseGL,x-6,api,57,17,"WEBGL 2",active==1,-1,1.05f);
     button(UseGPU,x+60,api,57,17,"WEBGPU",active==2,-1,1.05f);
     const char* status=request?"SWITCHING...":failed==2?"WEBGPU UNAVAILABLE":
         failed==1?"GL UNAVAILABLE":active==2?(platform?"WGPU NATIVE":"ACTIVE / WEBGPU"):
         platform==1?"NATIVE / OPENGL 3.3":platform==2?"NATIVE / OPENGL ES 3.0":"ACTIVE / WEBGL 2";
-    text(status,x,y+(save.threeD?87:84),1,failed?gold:lavender);
+    text(status,x,y+(save.viewMode?87:84),1,failed?gold:lavender);
     button(Return,x-26,y+104,92,18,"DONE",true,-1,1.24f);
     button(OpenArenaSettings,x+62,y+104,65,18,"ARENA",false,-1,1.14f);
     text(">",x-98,y+rowY[focus],.9f,gold);

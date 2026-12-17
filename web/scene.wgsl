@@ -7,8 +7,17 @@ struct Output {
 @vertex fn vs(@builtin(vertex_index) i:u32,@location(0) dst:vec4f,
     @location(1) src:vec4f,@location(2) tint:vec4f) -> Output {
     let uv=vec2f(f32(i & 1u),f32(i >> 1u));
-    let pos=(dst.xy+uv*dst.zw)*vec2f(2,-2)+vec2f(-1,1);
-    return Output(vec4f(pos,0,1),uv,src,tint);
+    var point=dst.xy+uv*dst.zw;
+    var material=src;
+    if(src.z==-51.0){
+        point=select(select(src.xy,dst.zw,i==1u),dst.xy,i==0u);
+        material.z=-1.0;
+    }else if(src.z==-47.0&&src.w>=10.0){
+        point.x+=(.5-uv.y)*.22*dst.z*src.y/src.x;
+        material.w-=10.0;
+    }
+    let pos=point*vec2f(2,-2)+vec2f(-1,1);
+    return Output(vec4f(pos,0,1),uv,material,tint);
 }
 @group(0) @binding(0) var atlas:texture_2d<f32>;
 fn band(dist:f32,width:f32)->f32{
@@ -650,6 +659,235 @@ fn rippleOffset(p:vec2f,amount:f32)->vec2f{
     let radius=length(p);
     return p*(max(amount,-radius)/max(.00001,radius));
 }
+fn polyCross(a:vec2f,b:vec2f)->f32{return a.x*b.y-a.y*b.x;}
+fn polyTriangle(p:vec2f,a:vec2f,b:vec2f,c:vec2f)->bool{
+    let ab=polyCross(b-a,p-a);
+    let bc=polyCross(c-b,p-b);
+    let ca=polyCross(a-c,p-c);
+    return min(ab,min(bc,ca))>=0.0||max(ab,max(bc,ca))<=0.0;
+}
+fn polyNoise(p:vec2f)->f32{
+    var f:vec3f=fract(vec3f(p.xyx)*vec3f(.1031,.11369,.13787));
+    f+=dot(f,f.yzx+19.19);
+    return fract((f.x+f.y)*f.z);
+}
+fn polyLandscape(p:vec2f,src:vec4f,pigment:vec3f)->vec3f{
+    var variation:f32=src.w%4.0;
+    var aspect:f32=src.x;
+    var t:f32=src.y;
+    var skyPos:vec2f=vec2f(p.x*aspect,p.y);
+    var light:vec3f=mix(vec3f(.68,.92,.79),pigment,.42);
+    var sky:vec3f=mix(pigment*vec3f(.18,.39,.51),light,smoothstep(-.13,.85,p.y));
+    var sun:vec2f=(p-vec2f(.814,.284))*vec2f(aspect,1.0);
+    var dist:f32=length(sun);
+    sky+=vec3f(.38,.20,.055)*exp(-dist*7.0);
+    if(dist<.066){sky=vec3f(1.0,.94,.75);}
+    var star:vec2f=skyPos*39.0;
+    var noise:f32=polyNoise(floor(star));
+    var point:vec2f=abs(fract(star)-.5);
+    if(dist>.072&&noise>.91&&length(point)<.028+.044*noise&&p.y<.44){
+        sky+=vec3f(.42,.41,.29)*(.7+.3*sin(t*1.5+noise*163.0));}
+    // Overlapping folds of rock recede into the horizon haze.
+    for(var layer=0;layer<4;layer++){
+        var level:f32=f32(layer);
+        var x:f32=skyPos.x*(3.1+level*.68)+level*7.43+variation*.61;
+        var left:f32=polyNoise(vec2f(floor(x),level+3.0));
+        var right:f32=polyNoise(vec2f(floor(x)+1.0,level+3.0));
+        var height:f32=.41+level*.112+mix(left,right,fract(x))*.21;
+        if(p.y>height){
+            var facet:f32=.84+step(left,right)*.16+step(.60,fract(x)+(p.y-height)*1.22)*.09;
+            var ridge:vec3f=mix(light,pigment*.24,.37+level*.2);
+            sky=ridge*facet+pigment*.18*min(1.0,(p.y-height)*5.2);
+        }
+    }
+    return sky*(1.0-.37*smoothstep(.66,1.0,p.y));
+}
+fn polyFloor(p:vec2f,src:vec4f,stone:vec3f)->vec3f{
+    var grid:vec2f=p*src.xy;
+    var cell:vec2f=floor(grid);
+    var f:vec2f=fract(grid);
+    var seed:f32=polyNoise(cell+src.w);
+    var edge:f32=min(min(f.x,1.0-f.x),min(f.y,1.0-f.y));
+    var light:f32=.96+.074*seed-.052*(1.0-smoothstep(.0,.022,edge));
+    var shade:f32=.97+.035*(1.0-p.x)+.035*(1.0-p.y);
+    if(seed>.84){
+        var leaf:vec2f=f-vec2f(.28,.65);
+        if(polyTriangle(leaf,vec2f(.0,.0),vec2f(-.096,-.13),vec2f(.06,.0))||
+           polyTriangle(leaf,vec2f(.04,.0),vec2f(.152,-.18),vec2f(.10,.0))){light*=.82;}
+    }
+    if(src.x>100.0){
+        // Arena motifs stay anchored in the world while the camera pans.
+        light+=.035*sin(cell.x*.58+cell.y*.23);
+        if(seed<.28&&length(f-vec2f(.74,.25))<.042){light*=1.16;}
+    }
+    return stone*(light*shade);
+}
+fn polyBevel(uv:vec2f,src:vec4f,tint:vec4f)->vec4f{
+    var p:vec2f=(uv-.5)*vec2f(src.x,1.0);
+    var bevel:f32=clamp(1.4/src.y,.007,.14);
+    var corner:f32=min(min(4.5/src.y,.21),src.x*.26);
+    var margin:vec2f=vec2f(src.x*.5,.5)-abs(p);
+    var edge:f32=min(min(margin.x,margin.y),(margin.x+margin.y-corner)*.707);
+    if(edge<0.0){return vec4f(0.0);}
+    var face:f32=1.035-.07*uv.y;
+    if(edge<bevel*1.65&&p.y>0.0){face=.65;}
+    else if(edge<bevel*.69){face=1.22;}
+    else if(edge<bevel&&margin.x<margin.y){face=.89;}
+    return vec4f(tint.rgb*face,tint.a);
+}
+// A chamfered prism with a raised top and a shaded vertical skirt.
+fn polySegment(uv:vec2f,src:vec4f,tint:vec4f)->vec4f{
+    var p:vec2f=(uv-.5)*2.0;
+    var axis:vec2f=src.xy;
+    var side:vec2f=vec2f(-axis.y,axis.x);
+    var skin:f32=floor(src.w*.25);
+    var role:f32=src.w%4.0;
+    var head:bool=role==1.0;
+    var halfSize:vec2f=vec2f(.67,.59);
+    if(head){halfSize=vec2f(.72,.68);}
+    if(role==2.0){halfSize=vec2f(.51,.44);}
+    var cut:f32=.23;
+    if(skin==6.0||skin==1.0){cut=.17;}
+    if(skin==2.0){cut=.32;}
+    var top:vec2f=p+vec2f(0.0,.235);
+    top.y*=1.26;
+    var q:vec2f=vec2f(dot(top,axis),dot(top,side));
+    var margin:vec2f=halfSize-abs(q);
+    var edge:f32=min(min(margin.x,margin.y),(margin.x+margin.y-cut)*.707);
+    var foot:vec2f=p-vec2f(0.0,.09);
+    foot.y*=1.26;
+    var below:vec2f=halfSize-abs(vec2f(dot(foot,axis),dot(foot,side)));
+    var skirt:f32=min(min(below.x,below.y),(below.x+below.y-cut)*.707);
+    var spot:vec2f=(p-vec2f(.16,.24))*vec2f(1.0,1.37);
+    var alpha:f32=.34*(1.0-smoothstep(.48,.83,length(spot)));
+    var result:vec4f=vec4f(.085,.145,.064,alpha*tint.a);
+    var color:vec3f=tint.rgb;
+    if(role==3.0){color*=.93;}
+    if(skin==1.0&&abs(q.x)<.28&&abs(q.y)<.25){color*=1.18;}
+    if(skin==2.0&&q.y*q.x<0.0){color*=1.19;}
+    if(skin==3.0&&abs(q.y-.17)<.23&&abs(q.x+q.y)<.56){color=mix(color,vec3f(1.0,.94,.77),.85);}
+    if(skin==4.0&&abs(q.x+.12)<.14){color*=.79;}
+    if(skin==5.0&&abs(q.y)<.17-abs(q.x)*.11){color*=1.31;}
+    if(skirt>=0.0){
+        var light:f32=.69-.17*p.x;
+        if(skirt<.085){light*=.73;}
+        result=vec4f(color*light,tint.a);
+    }
+    if(edge>=0.0){
+        var face:vec3f=color*(1.08-.09*top.x-.06*top.y);
+        if(edge<.135){
+            face=color*(.88-.31*top.x-.33*top.y);
+            if(margin.x+margin.y<cut+.16){face*=.91;}
+        }
+        if(edge>.14){face+=vec3f(.045,.026,.014);}
+        result=vec4f(face,tint.a);
+    }
+    if(head){
+        var tuft:vec2f=vec2f(q.x,abs(q.y));
+        if((skin==4.0||skin==5.0)&&polyTriangle(tuft,vec2f(-.64,.50),vec2f(-.57,1.01),vec2f(-.08,.56))){
+            result=vec4f(tint.rgb*.73,tint.a);}
+        for(var i=0;i<2;i++){
+            var eyePos:vec2f=axis*.355+side*(f32(i)*.68-.34);
+            var eye:vec2f=p-vec2f(eyePos.x,eyePos.y*.82-.305);
+            if(length(eye)<.232){result=vec4f(vec3f(.99,.99,.92)*(.96-.58*eye.y),tint.a);}
+            var pupil:vec2f=eye-axis*.069;
+            if(length(pupil)<.115){result=vec4f(.062,.12,.12,tint.a);}
+            if(length(pupil+vec2f(.033,.044))<.037){result=vec4f(1.0,1.0,1.0,tint.a);}
+        }
+    }
+    return result;
+}
+fn polyBox(q:vec2f,center:vec2f,radius:vec2f)->bool{return all(abs(q-center)<radius);}
+fn polyIcon(p:vec2f,id:i32)->bool{
+    let a=abs(p);
+    if(id==35){
+        let body=max(max(a.x,a.y),dot(a,vec2f(.707)));
+        let teeth=min(a.x,a.y)<.16||abs(a.x-a.y)<.19;
+        return body<select(.65,.86,teeth)&&body>.28;
+    }
+    if(id==3){
+        let cup=p.y>-.69&&p.y<.18&&a.x<.47-.32*p.y;
+        let handles=a.x>.43&&a.x<.73&&p.y>-.56&&p.y<.02&&(a.x>.61||p.y>-.13||p.y<-.43);
+        return cup||handles||polyBox(p,vec2f(0,.30),vec2f(.13,.24))||polyBox(p,vec2f(0,.58),vec2f(.47,.115));
+    }
+    if(id==7){
+        let basket=p.y>-.13&&p.y<.66&&a.x<.70-.36*p.y;
+        return basket||(a.x>.31&&a.x<.47&&p.y>-.62&&p.y<-.08)||
+               polyBox(p,vec2f(0,-.56),vec2f(.44,.12));
+    }
+    if(id==52){
+        let sheet=a.x<.55&&a.y<.74&&p.x-p.y<.96;
+        let rule=a.x<.31&&(abs(p.y+.28)<.049||abs(p.y)<.049||abs(p.y-.28)<.049);
+        return sheet&&!rule;
+    }
+    if(id==10){return abs(a.x-.30)<.13&&a.y<.64;}
+    if(id==11){return a.x<.62&&p.y<.63&&p.y>a.x-.69&&!(a.x<.15&&p.y>.18);}
+    if(id==34){
+        let note=p-vec2f(-.08,.45);
+        return polyBox(p,vec2f(.16,-.16),vec2f(.105,.55))||
+            polyBox(p,vec2f(.41,-.59),vec2f(.35,.125))||dot(note,note)<.095;
+    }
+    if(id==4||id==5){
+        let speaker=(a.y<.24&&p.x>-.73&&p.x<-.19)||(p.x>=-.25&&p.x<.12&&a.y<.32+p.x);
+        let wave=p.x>.25&&a.y<.68&&abs(length(p)-.68)<.10;
+        let mute=p.x>.25&&p.x<.71&&abs(a.y-abs(p.x-.48))<.082;
+        return speaker||select(mute,wave,id==4);
+    }
+    return polyBox(p,vec2f(0,-.61),vec2f(.43,.11))||
+           polyBox(p,vec2f(.34,-.36),vec2f(.10,.27))||
+           polyBox(p,vec2f(.15,-.10),vec2f(.27,.095))||
+           polyBox(p,vec2f(-.03,.09),vec2f(.10,.23))||
+           polyBox(p,vec2f(-.03,.54),vec2f(.11,.108));
+}
+fn polyToken(uv:vec2f,style:f32,tint:vec4f)->vec4f{
+    let p=(uv-.5)*2.0;
+    if(style>=32.0){
+        if(!polyIcon(p,i32(style)-32)){return vec4f(0.0);}
+        return vec4f(tint.rgb*select(.73,1.0,p.x+p.y*.7<0.0),tint.a);
+    }
+    if(style==19.0){
+        let a=select(0.0,tint.a,polyTriangle(p,vec2f(-.49,-.68),vec2f(.69,0.0),vec2f(-.49,.68)));
+        return vec4f(tint.rgb,a);
+    }
+    if(style==0.0){
+        var q:vec2f=p+vec2f(0.0,.005);
+        var a:vec2f=abs(q);
+        var radius:f32=max(max(a.x,a.y)*.96,dot(a,vec2f(.70,.74)));
+        var shadow:vec2f=(p-vec2f(.18,.42))*vec2f(1.0,1.95);
+        var alpha:f32=.34*(1.0-smoothstep(.34,.76,length(shadow)));
+        var apple:vec4f=vec4f(.11,.15,.07,alpha*tint.a);
+        if(radius<.56){
+            var face:f32=1.0;
+            if(q.x>.17+q.y*.3){face=.79;}
+            if(q.y>.17-q.x*.32){face=.68;}
+            if(q.y<-.2){face=1.20;}
+            if(radius>.43){face*=.80-.36*q.y;}
+            var flesh:vec3f=tint.rgb*face;
+            if(q.y<-.13&&q.x<.06){flesh+=vec3f(.10,.16,.07);}
+            if(abs(q.x+.24)+abs(q.y+.25)<.092){flesh=vec3f(1.0,.91,.66);}
+            apple=vec4f(flesh,tint.a);
+        }
+        if(abs(p.x-.30*(p.y+.41))<.052&&p.y<-.34&&p.y>-.78){
+            apple=vec4f(.29,.16,.07,tint.a);}
+        if(polyTriangle(p,vec2f(.0,-.55),vec2f(.23,-.86),vec2f(.55,-.79))){
+            apple=vec4f(.44,.72,.13,tint.a);}
+        if(polyTriangle(p,vec2f(.0,-.55),vec2f(.55,-.79),vec2f(.35,-.52))){
+            apple=vec4f(.08,.39,.16,tint.a);}
+        return apple;
+    }
+    var center:vec2f=vec2f(0.0,-.06);
+    let q=p-center;
+    let family=style%3.0;
+    let radius=select(.85,.89,style>=16.0);
+    var bound=max(abs(q.y),abs(q.x)+abs(q.y)*.39);
+    if(family==1.0){bound=max(max(abs(q.x),abs(q.y)),(abs(q.x)+abs(q.y))*.71);}
+    if(family==2.0){bound=abs(q.x)*.82+abs(q.y);}
+    if(bound>radius){return vec4f(0.0);}
+    var face=select(select(.81,1.11,q.x+q.y*.46<0.0),.61,q.y>radius*.35);
+    if(q.y<-.12&&abs(q.x)<.50){face=1.24;}
+    if(q.y+.69*q.x>.36){face*=.85;}
+    return vec4f(tint.rgb*face,tint.a);
+}
 @fragment fn fs(input: Output) -> @location(0) vec4f {
     let tile=input.tile;
     let uv=input.uv;
@@ -791,6 +1029,16 @@ fn rippleOffset(p:vec2f,amount:f32)->vec2f{
         pixel=snakeHead(uv,tile,input.color);
     } else if(tile.z==-38.0||tile.z==-40.0){
         pixel=snakeLink(uv,tile,input.color);
+    } else if(tile.z==-46.0){
+        pixel=vec4f(polyLandscape(uv,tile,input.color.rgb),input.color.a);
+    } else if(tile.z==-47.0){
+        pixel=vec4f(polyFloor(uv,tile,input.color.rgb),input.color.a);
+    } else if(tile.z==-48.0){
+        pixel=polyBevel(uv,tile,input.color);
+    } else if(tile.z==-49.0){
+        pixel=polySegment(uv,tile,input.color);
+    } else if(tile.z==-50.0){
+        pixel=polyToken(uv,tile.w,input.color);
     } else if(tile.z==-45.0){
         pixel=mapWorldScene(uv,tile);
     } else if(tile.z==-43.0){

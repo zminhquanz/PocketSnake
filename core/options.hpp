@@ -11,6 +11,8 @@ int cursor,drag,focus;
 constexpr int actions[]={MusicSwitch,MusicVolume,SongList,SfxSwitch,SfxVolume,NextOrientation,View2D,UseGL,Return};
 constexpr int rows=sizeof(actions)/sizeof(actions[0]);
 constexpr int trackLeft=-81,trackWidth=124;
+constexpr int viewActions[]={View2D,View3D,ViewLowPoly};
+bool viewAction(int a){return a==View2D||a==View3D||a==ViewLowPoly;}
 void open(){
     previous=screen;screen=Options;list=populationPanel=false;drag=held=boost=0;steering=false;
     focus=rows-1;cue(SButton);
@@ -59,13 +61,13 @@ void handle(int a){
         if(current==Return){if(a==Right)populationPanel=true;return;}
         if(current==NextOrientation)a=a==Right?NextOrientation:PrevOrientation;
         else if(current==UseGL)a=a==Right?UseGPU:UseGL;
-        else a=current==View2D?(a==Right?View3D:View2D):current;
+        else a=current==View2D?viewActions[clamp(save.viewMode+(a==Right?1:-1),int(FlatView),int(LowPolyView))]:current;
     }else if(a==Enter){
         if(current==MusicVolume||current==SfxVolume){moveFocus(1);return;}
         if(current==UseGL)a=active==1?UseGPU:UseGL;
-        else a=current==View2D&& !save.threeD?View3D:current;
+        else a=current==View2D?viewActions[(save.viewMode+1)%3]:current;
     }
-    for(int i=0;i<rows;i++)if(actions[i]==a||(actions[i]==NextOrientation&&a==PrevOrientation)||(actions[i]==View2D&&a==View3D)||(actions[i]==UseGL&&a==UseGPU))focus=i;
+    for(int i=0;i<rows;i++)if(actions[i]==a||(actions[i]==NextOrientation&&a==PrevOrientation)||(actions[i]==View2D&&viewAction(a))||(actions[i]==UseGL&&a==UseGPU))focus=i;
     if(a==Back||a==Return||a==OpenOptions)screen=previous;
     else if(a==SongList){list=true;cursor=save.song;}
     else if(a==MusicSwitch||a==SfxSwitch){
@@ -75,7 +77,7 @@ void handle(int a){
         if(save.sfxOff)cueCount=0;
     }else if(a==MusicVolume||a==SfxVolume){drag=a;return;}
     else if(a==NextOrientation||a==PrevOrientation)orientation()=(orientation()+(a==PrevOrientation?2:1))%3;
-    else if(a==View2D||a==View3D)save.threeD=a-View2D;
+    else if(viewAction(a))save.viewMode=a==ViewLowPoly?LowPolyView:a-View2D;
     else if(a==UseGL||a==UseGPU){
         if(request)return;
         failed=0;

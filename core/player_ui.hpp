@@ -1,6 +1,8 @@
 namespace users {
 void avatar(int id,int x,int y,int size){
-    pixelSegment(x,y,size,{1,0},id,1,id?skins[id].color:0xb0f650);
+    int color=id?skins[id].color:0xb0f650;
+    if(isLowPoly())lowpoly::segment(x,y,size,{1,0},id,1,color);
+    else pixelSegment(x,y,size,{1,0},id,1,color);
 }
 void badge(){
     int w=min(108,W-157),x=clamp(CX,69+w/2,W-88-w/2);
@@ -32,7 +34,7 @@ void editorView(int x,int y){
         for(int i=0;s[i];i++){
             int px=x+(2*i+1-length(s))*10,py=y-11+row*20;
             char label[]={s[i],0};
-            if(save.threeD)solidPanel(px-8,py-7,16,14,ink,.7f);
+            if(save.viewMode)solidPanel(px-8,py-7,16,14,ink,.7f);
             else cut(px-9,py-8,18,17,ink);
             text(label,px,py,1.38f);
             hit(px,py,20,20,NameChar+s[i]);
@@ -71,7 +73,7 @@ void popup(){
         const auto &p=book.entries[i];
         int row=y-68+i*23;
         bool focus=i==cursor;
-        if(save.threeD)solidPanel(x-102,row-9,204,18,focus?accent:ink,.7f);
+        if(save.viewMode)solidPanel(x-102,row-9,204,18,focus?accent:ink,.7f);
         else cut(x-102,row-10,204,21,focus?accent:ink);
         int c=focus?ink:white;
         if(i==book.active)text(">",x-96,row,1,focus?ink:accent,false);
@@ -83,7 +85,7 @@ void popup(){
     }
     if(book.count<capacity){
         int row=y-68+book.count*23;
-        if(save.threeD)solidPanel(x-102,row-9,204,18,ink,.7f);
+        if(save.viewMode)solidPanel(x-102,row-9,204,18,ink,.7f);
         else cut(x-102,row-10,204,21,ink);
         text("+ NEW PLAYER",x,row,1.2f,accent);
         hit(x,row,204,23,NewUser);
@@ -91,7 +93,7 @@ void popup(){
     y-=spare;
     int line=y+73;
     rect(x-100,line-13,200,1,edgeColor);
-    if(save.threeD)currency(x-87,line,14);
+    if(save.viewMode)currency(x-87,line,14);
     else icon(themes[selected.data.theme].food,x-87,line,14);
     number(selected.data.coins,x-52,line,1.17f,gold,51);
     text("QUESTS",x+12,line,1,lavender);

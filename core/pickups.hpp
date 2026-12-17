@@ -99,7 +99,7 @@ int paradisePoints(){
     return sessionScore/100*pct+(sessionScore%100)*pct/100;
 }
 void activate(int k){
-    if(!save.threeD&&k!=Double)announce(powers[k-1].name);
+    if(!save.viewMode&&k!=Double)announce(powers[k-1].name);
     int n=strength(k);
     switch(k){
     case Magnet: magnet=n;break;
@@ -137,13 +137,13 @@ void consume(int j){
         quests::collect(k);
     }
     Vec point={float(p%cols),float(p/cols)};
-    if(save.threeD)fragments(point,k);
+    if(save.viewMode)fragments(point,k);
     else{
         burst(point,k?powers[k-1].light:themes[save.theme].light);
         if(k==Pollen)pollenCloud(point,powers[k-1].light);
     }
     if(k)activate(k);
-    if(save.threeD){
+    if(save.viewMode){
         bool label=k&&k!=MultiPoint&&k!=HeadStart&&k!=Double;
         indicators[indicatorIndex++%12]={p,k==Double?scoreRate():sessionScore-scoreBefore,k,label?1000:1500};
     }

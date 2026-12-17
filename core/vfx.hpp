@@ -53,7 +53,8 @@ void bolt(float x1,float y1,float x2,float y2,int color){
     float dx=x2-x1,dy=y2-y1;
     if(dx==0&&dy==0)return;
     // Six units of padding on each side for the arc and its colored edge.
-    quad(min(x1,x2)-6,min(y1,y2)-6,absf(dx)+12,absf(dy)+12,
+    if(projecting&&isLowPoly()&&!save.mode)dx-=dy*lowpoly::boardSkew;
+    quad((x1+x2-absf(dx))*.5f-6,min(y1,y2)-6,absf(dx)+12,absf(dy)+12,
          dx,dy,-14,((timeMs/75)%8)/8.f,color);
 }
 }

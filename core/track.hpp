@@ -28,6 +28,24 @@ void drawTrack(float x,float y,float d,int color){
     bool square=squareSnake();
     float progress=distance-skipped;
     float len=n-1+t-progress;
+    if(isLowPoly()){
+        int skin=square?squareChoice:save.skin;
+        // Sample the visible path at even intervals, including the fractional
+        // cells at either end. The tail can stay still as the head advances.
+        int steps=len<.4f?0:int(len+.96f);
+        for(int i=steps;i>=0;--i){
+            float along=steps?i*len/steps-t:-t;
+            Vec axis={float(dx[facing]),float(dy[facing])};
+            Vec p=at(0)-axis*along;
+            if(along>0&&n>1){
+                int cell=min(int(along),n-2);
+                axis=at(cell)-at(cell+1);
+                p=at(cell)-axis*(along-cell);
+            }
+            lowpoly::segment(x+p.x*d,y+p.y*d,d,axis,skin,part(i,steps+1),color);
+        }
+        return;
+    }
     auto layer=[&](int material,float offset){
         int id=square?save.map:save.skin;
         float origin=x+(material==snake3d::GridShade?snake3d::shadeX*d:0);

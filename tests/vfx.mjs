@@ -55,7 +55,9 @@ try{
         ...[0,.25,.5,.75,.99].map(t=>sample(-24,5+t,2,1,4)),
         ...[0,4096,8192,3].map(t=>sample(-43,t,1.6,0)),
         sample(-44,.7,1.6,30),sample(-44,1.2,1.6,30),sample(-44,1,1,244),
-        ...Array.from({length:7},(_,i)=>sample(-45,4096*i,1.6,0)),sample(-45,3,1.6,0)];
+        ...Array.from({length:7},(_,i)=>sample(-45,4096*i,1.6,0)),sample(-45,3,1.6,0),
+        sample(-46,0,1.6),sample(-46,1,1.6),sample(-47,0,8,8),sample(-48,0,1.6,24),
+        sample(-49,1,1,0),sample(-49,17,1,0),sample(-50,0),sample(-50,1),sample(-50,67)];
     },[...strip]);
     const [hit,echo,end,back,near,magnet,shield,bolt,earlier]=samples;
     for(const s of samples.slice(0,22))assert.equal(s.corner,0,renderer+' leaked into quad corners');
@@ -112,7 +114,14 @@ try{
     assert.equal(unique(displays),7,'original display materials never collapse into three premium scenes');
     assert(displays.every(s=>s.shades>40),'lit display face, bezel and surroundings');
     assert.notEqual(displays[0].signature,samples[77].signature,'3D display camera moves in world space');
-    console.log(renderer+' effects and 3D snake surfaces passed');
+    const [ridge,otherRidge,facetedFloor,bevel,head,kitty,fruit,power,gear]=samples.slice(78);
+    assert.notEqual(ridge.signature,otherRidge.signature,'Low-poly scenery varies with the selected theme');
+    assert(facetedFloor.shades>=6&&facetedFloor.peak>100,'Low-poly floor has lit faces and grid seams');
+    assert(bevel.corner===0&&bevel.top>bevel.bottom,'Low-poly control has clipped corners and shaded edges');
+    assert(head.corner===0&&unique([head,kitty])===2,'Low-poly skins have distinct head silhouettes');
+    assert(fruit.corner===0&&power.corner===0&&gear.center===0&&unique([fruit,power,gear])===3,
+      'Low-poly food, power and gear all have distinct silhouettes');
+    console.log(renderer+' effects, 3D surfaces and Low-poly materials passed');
     await page.close();
   }
 }finally{await browser.close()}

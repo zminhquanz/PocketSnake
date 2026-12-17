@@ -263,7 +263,7 @@ void step(){
                     else{
                         ++eaten;points(foodValue());cue(SFruit);
                         w.score=sessionScore;
-                        burst(food[f],save.threeD?displays[save.map].food:themes[save.theme].light);
+                        burst(food[f],save.viewMode?displays[save.map].food:themes[save.theme].light);
                     }
                     setFood(f,scatter());
                     if(w.n<maxLength){w.pos[w.n]=w.pos[w.n-1];w.n++;}

@@ -60,7 +60,7 @@ function labels(quads){
 }
 function checkHomeExtras(menu,dims){
   const version=menu.filter(q=>q.v===376&&q.x>.65&&q.y>.85);
-  assert.equal(labels(version),'1.21.0');
+  assert.equal(labels(version),'1.22.0');
   const trophy=menu.find(q=>q.u===560&&q.v===392&&q.y<.25&&q.x>.55);
   tap(trophy);assert.equal(g.state(),14);
   assert.match(labels(draw(...dims)),/FIRSTARENAK\.O\./);

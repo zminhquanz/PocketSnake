@@ -623,6 +623,246 @@ vec2 rippleOffset(vec2 p,float amount){
     float radius=length(p);
     return p*(max(amount,-radius)/max(.00001,radius));
 }
+float polyCross(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
+bool polyTriangle(vec2 p,vec2 a,vec2 b,vec2 c){
+    float ab=polyCross(b-a,p-a),bc=polyCross(c-b,p-b),ca=polyCross(a-c,p-c);
+    return min(ab,min(bc,ca))>=0.0||max(ab,max(bc,ca))<=0.0;
+}
+float polyNoise(vec2 p){
+    vec3 f=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
+    f+=dot(f,f.yzx+19.19);
+    return fract((f.x+f.y)*f.z);
+}
+vec3 polyLandscape(vec2 p,vec4 src,vec3 pigment){
+    float variant=mod(src.w,4.0);
+    float aspect=src.x;
+    float t=src.y;
+    vec2 skyPos=vec2(p.x*aspect,p.y);
+    vec3 light=mix(vec3(.68,.92,.79),pigment,.42);
+    vec3 sky=mix(pigment*vec3(.18,.39,.51),light,smoothstep(-.13,.85,p.y));
+    vec2 sun=(p-vec2(.814,.284))*vec2(aspect,1.0);
+    float dist=length(sun);
+    sky+=vec3(.38,.20,.055)*exp(-dist*7.0);
+    if(dist<.066)sky=vec3(1.0,.94,.75);
+    vec2 star=skyPos*39.0;
+    float noise=polyNoise(floor(star));
+    vec2 point=abs(fract(star)-.5);
+    if(dist>.072&&noise>.91&&length(point)<.028+.044*noise&&p.y<.44)
+        sky+=vec3(.42,.41,.29)*(.7+.3*sin(t*1.5+noise*163.0));
+    // Overlapping folds of rock recede into the horizon haze.
+    for(int layer=0;layer<4;layer++){
+        float level=float(layer);
+        float x=skyPos.x*(3.1+level*.68)+level*7.43+variant*.61;
+        float left=polyNoise(vec2(floor(x),level+3.0));
+        float right=polyNoise(vec2(floor(x)+1.0,level+3.0));
+        float height=.41+level*.112+mix(left,right,fract(x))*.21;
+        if(p.y>height){
+            float facet=.84+step(left,right)*.16+step(.60,fract(x)+(p.y-height)*1.22)*.09;
+            vec3 ridge=mix(light,pigment*.24,.37+level*.2);
+            sky=ridge*facet+pigment*.18*min(1.0,(p.y-height)*5.2);
+        }
+    }
+    return sky*(1.0-.37*smoothstep(.66,1.0,p.y));
+}
+vec3 polyFloor(vec2 p,vec4 src,vec3 stone){
+    vec2 grid=p*src.xy;
+    vec2 cell=floor(grid);
+    vec2 f=fract(grid);
+    float seed=polyNoise(cell+src.w);
+    float edge=min(min(f.x,1.0-f.x),min(f.y,1.0-f.y));
+    float light=.96+.074*seed-.052*(1.0-smoothstep(.0,.022,edge));
+    float shade=.97+.035*(1.0-p.x)+.035*(1.0-p.y);
+    if(seed>.84){
+        vec2 leaf=f-vec2(.28,.65);
+        if(polyTriangle(leaf,vec2(.0,.0),vec2(-.096,-.13),vec2(.06,.0))||
+           polyTriangle(leaf,vec2(.04,.0),vec2(.152,-.18),vec2(.10,.0)))light*=.82;
+    }
+    if(src.x>100.0){
+        // Arena motifs stay anchored in the world while the camera pans.
+        light+=.035*sin(cell.x*.58+cell.y*.23);
+        if(seed<.28&&length(f-vec2(.74,.25))<.042)light*=1.16;
+    }
+    return stone*(light*shade);
+}
+vec4 polyBevel(vec2 uv,vec4 src,vec4 tint){
+    vec2 p=(uv-.5)*vec2(src.x,1.0);
+    float bevel=clamp(1.4/src.y,.007,.14);
+    float corner=min(min(4.5/src.y,.21),src.x*.26);
+    vec2 margin=vec2(src.x*.5,.5)-abs(p);
+    float edge=min(min(margin.x,margin.y),(margin.x+margin.y-corner)*.707);
+    if(edge<0.0)return vec4(0.0);
+    float face=1.035-.07*uv.y;
+    if(edge<bevel*1.65&&p.y>0.0)face=.65;
+    else if(edge<bevel*.69)face=1.22;
+    else if(edge<bevel&&margin.x<margin.y)face=.89;
+    return vec4(tint.rgb*face,tint.a);
+}
+// A chamfered prism with a raised top and a shaded vertical skirt.
+vec4 polySegment(vec2 uv,vec4 src,vec4 tint){
+    vec2 p=(uv-.5)*2.0;
+    vec2 axis=src.xy;
+    vec2 side=vec2(-axis.y,axis.x);
+    float skin=floor(src.w*.25);
+    float role=mod(src.w,4.0);
+    bool head=role==1.0;
+    vec2 halfSize=vec2(.67,.59);
+    if(head)halfSize=vec2(.72,.68);
+    if(role==2.0)halfSize=vec2(.51,.44);
+    float cut=.23;
+    if(skin==6.0||skin==1.0)cut=.17;
+    if(skin==2.0)cut=.32;
+    vec2 top=p+vec2(0.0,.235);
+    top.y*=1.26;
+    vec2 q=vec2(dot(top,axis),dot(top,side));
+    vec2 margin=halfSize-abs(q);
+    float edge=min(min(margin.x,margin.y),(margin.x+margin.y-cut)*.707);
+    vec2 foot=p-vec2(0.0,.09);
+    foot.y*=1.26;
+    vec2 below=halfSize-abs(vec2(dot(foot,axis),dot(foot,side)));
+    float skirt=min(min(below.x,below.y),(below.x+below.y-cut)*.707);
+    vec2 spot=(p-vec2(.16,.24))*vec2(1.0,1.37);
+    float alpha=.34*(1.0-smoothstep(.48,.83,length(spot)));
+    vec4 result=vec4(.085,.145,.064,alpha*tint.a);
+    vec3 color=tint.rgb;
+    if(role==3.0)color*=.93;
+    if(skin==1.0&&abs(q.x)<.28&&abs(q.y)<.25)color*=1.18;
+    if(skin==2.0&&q.y*q.x<0.0)color*=1.19;
+    if(skin==3.0&&abs(q.y-.17)<.23&&abs(q.x+q.y)<.56)color=mix(color,vec3(1.0,.94,.77),.85);
+    if(skin==4.0&&abs(q.x+.12)<.14)color*=.79;
+    if(skin==5.0&&abs(q.y)<.17-abs(q.x)*.11)color*=1.31;
+    if(skirt>=0.0){
+        float light=.69-.17*p.x;
+        if(skirt<.085)light*=.73;
+        result=vec4(color*light,tint.a);
+    }
+    if(edge>=0.0){
+        vec3 face=color*(1.08-.09*top.x-.06*top.y);
+        if(edge<.135){
+            face=color*(.88-.31*top.x-.33*top.y);
+            if(margin.x+margin.y<cut+.16)face*=.91;
+        }
+        if(edge>.14)face+=vec3(.045,.026,.014);
+        result=vec4(face,tint.a);
+    }
+    if(head){
+        vec2 tuft=vec2(q.x,abs(q.y));
+        if((skin==4.0||skin==5.0)&&polyTriangle(tuft,vec2(-.64,.50),vec2(-.57,1.01),vec2(-.08,.56)))
+            result=vec4(tint.rgb*.73,tint.a);
+        for(int i=0;i<2;i++){
+            vec2 eyePos=axis*.355+side*(float(i)*.68-.34);
+            vec2 eye=p-vec2(eyePos.x,eyePos.y*.82-.305);
+            if(length(eye)<.232)result=vec4(vec3(.99,.99,.92)*(.96-.58*eye.y),tint.a);
+            vec2 pupil=eye-axis*.069;
+            if(length(pupil)<.115)result=vec4(.062,.12,.12,tint.a);
+            if(length(pupil+vec2(.033,.044))<.037)result=vec4(1.0,1.0,1.0,tint.a);
+        }
+    }
+    return result;
+}
+bool polyBox(vec2 q,vec2 center,vec2 radius){return all(lessThan(abs(q-center),radius));}
+bool polyIcon(vec2 p,int id){
+    vec2 a=abs(p);
+    if(id==35){
+        float body=max(max(a.x,a.y),dot(a,vec2(.707)));
+        bool teeth=min(a.x,a.y)<.16||abs(a.x-a.y)<.19;
+        return body<(teeth?.86:.65)&&body>.28;
+    }
+    if(id==3){
+        bool cup=p.y>-.69&&p.y<.18&&a.x<.47-.32*p.y;
+        bool handles=a.x>.43&&a.x<.73&&p.y>-.56&&p.y<.02&&(a.x>.61||p.y>-.13||p.y<-.43);
+        return cup||handles||polyBox(p,vec2(0,.30),vec2(.13,.24))||polyBox(p,vec2(0,.58),vec2(.47,.115));
+    }
+    if(id==7){
+        bool basket=p.y>-.13&&p.y<.66&&a.x<.70-.36*p.y;
+        return basket||(a.x>.31&&a.x<.47&&p.y>-.62&&p.y<-.08)||
+               polyBox(p,vec2(0,-.56),vec2(.44,.12));
+    }
+    if(id==52){
+        bool page=a.x<.55&&a.y<.74&&p.x-p.y<.96;
+        bool rule=a.x<.31&&(abs(p.y+.28)<.049||abs(p.y)<.049||abs(p.y-.28)<.049);
+        return page&&!rule;
+    }
+    if(id==10)return abs(a.x-.30)<.13&&a.y<.64;
+    if(id==11)return a.x<.62&&p.y<.63&&p.y>a.x-.69&&!(a.x<.15&&p.y>.18);
+    if(id==34)return polyBox(p,vec2(.16,-.16),vec2(.105,.55))||
+        polyBox(p,vec2(.41,-.59),vec2(.35,.125))||dot(p-vec2(-.08,.45),p-vec2(-.08,.45))<.095;
+    if(id==4||id==5){
+        bool speaker=a.y<.24&&p.x>-.73&&p.x<-.19;
+        speaker=speaker||(p.x>=-.25&&p.x<.12&&a.y<.32+p.x);
+        return speaker||(id==4?p.x>.25&&a.y<.68&&abs(length(p)-.68)<.10:
+            p.x>.25&&p.x<.71&&abs(a.y-abs(p.x-.48))<.082);
+    }
+    return polyBox(p,vec2(0,-.61),vec2(.43,.11))||
+           polyBox(p,vec2(.34,-.36),vec2(.10,.27))||
+           polyBox(p,vec2(.15,-.10),vec2(.27,.095))||
+           polyBox(p,vec2(-.03,.09),vec2(.10,.23))||
+           polyBox(p,vec2(-.03,.54),vec2(.11,.108));
+}
+vec4 polyToken(vec2 uv,float style,vec4 tint){
+    vec2 p=(uv-.5)*2.0;
+    if(style>=32.0){
+        if(!polyIcon(p,int(style)-32))return vec4(0.0);
+        return vec4(tint.rgb*(p.x+p.y*.7<0.0?1.0:.73),tint.a);
+    }
+    if(style==19.0){
+        float a=polyTriangle(p,vec2(-.49,-.68),vec2(.69,0.0),vec2(-.49,.68))?tint.a:0.0;
+        return vec4(tint.rgb,a);
+    }
+    if(style==0.0){
+        vec2 q=p+vec2(0.0,.005);
+        vec2 a=abs(q);
+        float radius=max(max(a.x,a.y)*.96,dot(a,vec2(.70,.74)));
+        vec2 shadow=(p-vec2(.18,.42))*vec2(1.0,1.95);
+        float alpha=.34*(1.0-smoothstep(.34,.76,length(shadow)));
+        vec4 apple=vec4(.11,.15,.07,alpha*tint.a);
+        if(radius<.56){
+            float face=1.0;
+            if(q.x>.17+q.y*.3)face=.79;
+            if(q.y>.17-q.x*.32)face=.68;
+            if(q.y<-.2)face=1.20;
+            if(radius>.43)face*=.80-.36*q.y;
+            vec3 flesh=tint.rgb*face;
+            if(q.y<-.13&&q.x<.06)flesh+=vec3(.10,.16,.07);
+            if(abs(q.x+.24)+abs(q.y+.25)<.092)flesh=vec3(1.0,.91,.66);
+            apple=vec4(flesh,tint.a);
+        }
+        if(abs(p.x-.30*(p.y+.41))<.052&&p.y<-.34&&p.y>-.78)
+            apple=vec4(.29,.16,.07,tint.a);
+        if(polyTriangle(p,vec2(.0,-.55),vec2(.23,-.86),vec2(.55,-.79)))
+            apple=vec4(.44,.72,.13,tint.a);
+        if(polyTriangle(p,vec2(.0,-.55),vec2(.55,-.79),vec2(.35,-.52)))
+            apple=vec4(.08,.39,.16,tint.a);
+        return apple;
+    }
+    vec2 center=vec2(0.0,-.06);
+    vec2 q=p-center;
+    float family=mod(style,3.0);
+    float radius=style>=16.0?.89:.85;
+    float bound=max(abs(q.y),abs(q.x)+abs(q.y)*.39);
+    if(family==1.0)bound=max(max(abs(q.x),abs(q.y)),(abs(q.x)+abs(q.y))*.71);
+    if(family==2.0)bound=abs(q.x)*.82+abs(q.y);
+    if(bound>radius)return vec4(0.0);
+    float face=q.y>radius*.35?.61:q.x+q.y*.46<0.0?1.11:.81;
+    if(q.y<-.12&&abs(q.x)<.50)face=1.24;
+    if(q.y+.69*q.x>.36)face*=.85;
+    return vec4(tint.rgb*face,tint.a);
+}
+// Keep the dispatch shallow for GLES compilers with a small parser stack.
+vec4 sceneMaterial(){
+    if(tile.z==-46.0)return vec4(polyLandscape(uv,tile,color.rgb),color.a);
+    if(tile.z==-47.0)return vec4(polyFloor(uv,tile,color.rgb),color.a);
+    if(tile.z==-48.0)return polyBevel(uv,tile,color);
+    if(tile.z==-49.0)return polySegment(uv,tile,color);
+    if(tile.z==-50.0)return polyToken(uv,tile.w,color);
+    if(tile.z==-45.0)return mapWorldScene(uv,tile);
+    if(tile.z==-43.0)return worldScene(uv,tile,color);
+    if(tile.z==-44.0)return solidControl(uv,tile,color);
+    if(tile.z==-42.0)return premiumScene(uv,tile);
+    if(tile.z==-36.0||tile.z==-39.0)return track(uv,tile,color);
+    if(tile.z==-37.0||tile.z==-41.0)return snakeHead(uv,tile,color);
+    if(tile.z==-38.0||tile.z==-40.0)return snakeLink(uv,tile,color);
+    return rewindScene(uv,tile,color);
+}
 void main(){
     pixel=color;
     vec2 pos=uv*2.0-1.0;
@@ -756,22 +996,8 @@ void main(){
         float dist=length(vec2(max(0.0,abs(along)-span*.5),side-taper*bend));
         float core=band(dist,1.25);
         pixel=vec4(mix(pixel.rgb,vec3(1.0),core),pixel.a*(.66*core+.34*band(dist,3.0)));
-    } else if(tile.z==-36.0||tile.z==-39.0){
-        pixel=track(uv,tile,color);
-    } else if(tile.z==-37.0||tile.z==-41.0){
-        pixel=snakeHead(uv,tile,color);
-    } else if(tile.z==-38.0||tile.z==-40.0){
-        pixel=snakeLink(uv,tile,color);
-    } else if(tile.z==-45.0){
-        pixel=mapWorldScene(uv,tile);
-    } else if(tile.z==-43.0){
-        pixel=worldScene(uv,tile,color);
-    } else if(tile.z==-44.0){
-        pixel=solidControl(uv,tile,color);
-    } else if(tile.z==-42.0){
-        pixel=premiumScene(uv,tile);
     } else if(tile.z<=-30.0){
-        pixel=rewindScene(uv,tile,color);
+        pixel=sceneMaterial();
     } else if(tile.z==-26.0){
         pixel=arenaBlock(pos,tile,color);
     } else if(tile.z==-20.0||tile.z==-22.0||tile.z==-23.0||tile.z==-24.0||tile.z==-27.0){

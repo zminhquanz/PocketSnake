@@ -143,7 +143,7 @@ void handle(int a){
 int &theme3D(){return users::book.uiThemes[users::book.active];}
 int &orientation(){return users::book.orientation;}
 int &grid::finishedTrails(){return users::book.trails[users::book.active];}
-int &squareSnake(){return users::book.looks[users::book.active].square[save.threeD];}
+int &squareSnake(){return users::book.looks[users::book.active].square[save.viewMode!=FlatView];}
 ChallengeSave &challenge(){return users::book.layouts[users::book.active];}
 API(playersData) int playersData(){
     if(users::book.tag==users::magic&&users::book.active>=0&&users::book.active<users::capacity)

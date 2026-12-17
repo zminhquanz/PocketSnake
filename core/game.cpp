@@ -33,8 +33,9 @@ enum Action {Up=1,Right,Down,Left,Enter,Back,Special,Sound,Start,Mode,Store,Guid
     Classic,Smooth,ShowThemes,ShowMaps,ShowPowers,SongList,OpenOptions,ShowSkins,
     MusicSwitch,SfxSwitch,MusicVolume,SfxVolume,View2D,View3D,PickTrack,UseGL=60,UseGPU,
     OpenPlayers,NewUser,EditUser,DeleteUser,ConfirmDelete,EraseChar,ShowObstacles,PickUser=70,PrevOrientation=78,NextOrientation,PayRewind,PrevTheme,NextTheme,ShowCredits,ShowAchievements,
-    AchievementEasy,AchievementMedium,AchievementHard,OpenArenaSettings,PopulationAuto,PopulationLow,PopulationMedium,PopulationHigh,NameChar=100};
-constexpr char gameVersion[]="1.21.0";
+    AchievementEasy,AchievementMedium,AchievementHard,OpenArenaSettings,PopulationAuto,PopulationLow,PopulationMedium,PopulationHigh,ViewLowPoly=99,NameChar=100};
+enum ViewMode {FlatView,DepthView,LowPolyView};
+constexpr char gameVersion[]="1.22.0";
 constexpr int achievementTierCount=AchievementHard-AchievementEasy+1;
 int achievementTier;
 int &populationMode();
@@ -45,8 +46,9 @@ struct Save{
     int smooth,level[3],quest[3],progress[3],lastReward;
     u32 rewardSeed;
     int completed,song,moreLevels[powerCount-3],gift;
-    int musicOff,sfxOff,musicVolume,sfxVolume,threeD,skins,skin;
+    int musicOff,sfxOff,musicVolume,sfxVolume,viewMode,skins,skin;
 } save;
+bool isLowPoly(){return save.viewMode==LowPolyView;}
 API(profile) int profile(){return (int)&save;}
 API(profileSize) int profileSize(){return sizeof(save);}
 Screen screen=Home;
@@ -168,7 +170,7 @@ void burst(Vec p,int c){
         s.life=s.age;
     }
 }
-bool showingImpact(){return screen==Dead&&shake>(save.threeD&&!save.mode?1750:2580);}
+bool showingImpact(){return screen==Dead&&shake>(save.viewMode&&!save.mode?1750:2580);}
 void crash(){quests::crashed();screen=Dead;shake=3000;cue(SCrash);boost=0;}
 #include "rewind.hpp"
 #include "arena.hpp"
@@ -222,10 +224,11 @@ void prepare(int n){
         save.version=4;
     }
     if(save.version==4){
-        save.musicOff=save.sfxOff=save.threeD=save.skin=0;
+        save.musicOff=save.sfxOff=save.viewMode=save.skin=0;
         save.skins=1;save.musicVolume=save.sfxVolume=70;save.version=5;
     }
-    save.musicOff&=1;save.sfxOff&=1;save.threeD&=1;
+    save.musicOff&=1;save.sfxOff&=1;
+    if(save.viewMode<FlatView||save.viewMode>LowPolyView)save.viewMode=FlatView;
     save.musicVolume=clamp(save.musicVolume,0,100);
     save.sfxVolume=clamp(save.sfxVolume,0,100);
     save.skins=(save.skins&((1<<skinCount)-1))|1;
@@ -414,7 +417,7 @@ API(pointer) void pointer(int type,float x,float y){
         Vec delta=p-touchOrigin;
         if(save.mode){
             if(type==0)delta=p-Vec{float(CX),float(CY)};
-            if(save.threeD)delta.y/=pitchCos;
+            if(save.viewMode)delta.y/=pitchCos;
             if(delta.len2()>12){arena::aim=delta.unit();screen=Playing;}
         }else if(delta.len2()>64){
             grid::turn(absf(delta.x)>absf(delta.y)?(delta.x>0?Right:Left):(delta.y>0?Down:Up));
@@ -446,12 +449,12 @@ API(frame) int frame(int dt,int width,int height){
             while(remainder>=16&&screen==Playing){arena::step();remainder-=16;}
             arena::updateZoom(dt);
         }else grid::tick(dt);
-        if((save.map==LunarBase||(!save.threeD&&save.theme==6))&&screen==Playing&&(tailAge+=dt)>=63){
+        if((save.map==LunarBase||(!save.viewMode&&save.theme==6))&&screen==Playing&&(tailAge+=dt)>=63){
             tailAge-=63;
             auto &w=arena::snakes[0];
             Vec tail=save.mode?w.pos[w.n-1]:grid::display(grid::size-1);
             float drift=(sparkIndex%5-2)*(save.mode?.00085f:.00014f);
-            int life=save.threeD?5000+int(15000*fxRandom()):1200;
+            int life=save.viewMode?5000+int(15000*fxRandom()):1200;
             sparks[70+sparkIndex++%106]={tail,{drift,-absf(drift)},life,0xb1edff,life,0};
         }
     }

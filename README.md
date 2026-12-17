@@ -1,6 +1,6 @@
-# Pocket Snake 1.21.0
+# Pocket Snake 1.22.0
 
-Game rắn săn mồi cho Web, Windows và Android. Cả ba phiên bản dùng chung lõi WebAssembly và hỗ trợ góc nhìn 2D hoặc 3D.
+Game rắn săn mồi cho Web, Windows và Android. Cả ba phiên bản dùng chung lõi WebAssembly. Trong **Options → View**, chọn **2D**, **3D** hoặc **Low-poly** bằng thao tác chạm hoặc phím trái/phải.
 
 ## Chơi game
 
@@ -21,6 +21,8 @@ Mỗi thiết bị hỗ trợ tối đa sáu hồ sơ. Web lưu tiến trình tr
 
 Ở góc nhìn 3D, chọn **Shop → Themes → Default** để nền và màu giao diện tự đi theo map đang chọn. Bảy theme gốc có chất liệu LED, phosphor, vector, LCD, Gameboy và Star Dust riêng.
 
+**Low-poly** có đảo nổi trên menu, nút vát cạnh và sân chơi nghiêng giữa cây và đá trong Rewind. Cả Rewind và Arena đều dùng rắn và vật phẩm đa diện. **Shop** hiển thị bản xem trước theo góc nhìn đang chọn. Low-poly dùng chung lựa chọn theme với 3D và các món đã mở trong hồ sơ.
+
 ## Build và kiểm tra
 
 Chạy `node scripts/serve.mjs` để thử bản Web tại `http://127.0.0.1:8080`. Khi cần đóng gói lại, chạy các lệnh dưới đây trong PowerShell. Xem [hướng dẫn build native](scripts/native.md) để cài công cụ cho Windows và Android.
@@ -29,6 +31,7 @@ Chạy `node scripts/serve.mjs` để thử bản Web tại `http://127.0.0.1:80
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/core.ps1
 node tests/game.mjs
 node tests/layout.mjs
+node tests/low-poly.mjs
 node scripts/offline.mjs
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/native.ps1
 ```

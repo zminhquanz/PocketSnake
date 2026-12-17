@@ -7,15 +7,23 @@ int paintedMode;
 API(buffer) int buffer(){return (int)quads;}
 constexpr int gold=0xffda61;
 constexpr int questIcon=52;
+namespace lowpoly {
+enum Material { Landscape=-46, Floor=-47, Bevel=-48, Segment=-49, Token=-50, Face=-51 };
+constexpr float boardSkew=.22f;
+}
 int white,ink,lavender,accent,panel,edgeColor,buttonShadow,theme,uiMap;
+void lowPolyPalette();
 void selectPalette(){
     bool preview=screen==Shop&&category==Themes;
-    theme=preview&&!save.threeD?choice:save.theme;
-    if(save.threeD){
+    theme=preview&&!save.viewMode?choice:save.theme;
+    if(save.viewMode){
         uiMap=themeMap(preview?choice:theme3D());
-        const auto &p=palettes[uiMap];
-        white=p.pale;ink=p.deep;lavender=p.muted;accent=p.accent;
-        panel=p.panel;edgeColor=p.edge;buttonShadow=p.selected;
+        if(isLowPoly())lowPolyPalette();
+        else{
+            const auto &p=palettes[uiMap];
+            white=p.pale;ink=p.deep;lavender=p.muted;accent=p.accent;
+            panel=p.panel;edgeColor=p.edge;buttonShadow=p.selected;
+        }
     }else{
         const auto &t=themes[theme];
         white=0xfffae9;ink=0x110f2b;lavender=0xc2c5ff;accent=t.accent;
@@ -25,13 +33,14 @@ void selectPalette(){
 // Orthographic camera pitched toward the near edge of the playfield.
 // Project world geometry only. Implicit solids and sprite billboards keep
 // their screen-space aspect ratio, with their centers on the same plane.
-// Rewind uses the square display of the handheld. Only Arena tilts.
+// The Low-poly board also shifts the far edge to the right.
 float pitchCos=1;
 bool projecting;
 float screenY(float y){return CY+(y-CY)*pitchCos;}
 void quad(float x,float y,float w,float h,float u,float v,float sw,float sh,int c,float a=1){
     if(projecting){
-        if(sw>0||sw==-33)y=screenY(y+h*.5f)-h*.5f;
+        if(isLowPoly()&&!save.mode)x-=(y+h*.5f-CY)*lowpoly::boardSkew;
+        if(sw>0||sw==-33||sw==lowpoly::Segment||sw==lowpoly::Token)y=screenY(y+h*.5f)-h*.5f;
         else{y=screenY(y);h*=pitchCos;}
     }
     x=view.x+x*view.sx;y=view.y+y*view.sy;w*=view.sx;h*=view.sy;
@@ -39,6 +48,7 @@ void quad(float x,float y,float w,float h,float u,float v,float sw,float sh,int 
     quads[count++]={x,y,w,h,u,v,sw,sh,((c>>16)&255)/255.f,((c>>8)&255)/255.f,(c&255)/255.f,a};
 }
 void rect(float x,float y,float w,float h,int c,float a=1){quad(x,y,w,h,0,0,-1,0,c,a);}
+#include "lowpoly.hpp"
 void shade(int c,float a){
     Vec p=view.local(0,0);
     rect(p.x,p.y,1/view.sx,1/view.sy,c,a);
@@ -46,9 +56,20 @@ void shade(int c,float a){
 void glow(float x,float y,float r,int c,float a){quad(x-r,y-r,2*r,2*r,0,0,-2,0,c,a);}
 void ball(float x,float y,float r,int c){quad(x-r,y-r,2*r,2*r,0,0,-3,0,c);}
 void cut(float x,float y,float w,float h,int c){
-    rect(x+2,y,w-4,h,c);rect(x,y+2,w,h-4,c);
+    if(isLowPoly())lowpoly::bevel(x,y,w,h,c);
+    else{rect(x+2,y,w-4,h,c);rect(x,y+2,w,h-4,c);}
 }
 void icon(int i,float x,float y,float size=15,int color=0xffffff,float alpha=1){
+    if(isLowPoly()){
+        if(i==3||i==4||i==5||i==6||i==7||i==10||i==11||i==34||i==35||i==questIcon){
+            lowpoly::token(32+i,x,y,size,color==0xffffff?white:color,alpha);
+            return;
+        }
+        if(size>=11){
+            lowpoly::token(16+i%3,x,y,size,edgeColor,alpha);
+            size*=.70f;
+        }
+    }
     quad(x-size*.5f,y-size*.5f,size,size,i<32?512+i*16:576+(i-32)*16,i<32?392:416,16,16,color,alpha);
 }
 float wave(int t,int period){
@@ -73,18 +94,19 @@ void number(int n,float x,float y,float z=1,int c=white,float maxWidth=60,float 
 }
 void hit(float x,float y,float w,float h,int a){hits[nHits++]={x,y,w,h,a};}
 void solidPanel(float x,float y,float w,float h,int color,float depth=1){
+    if(isLowPoly()){lowpoly::bevel(x,y,w,h,color);return;}
     // Keep the projected solid within the space reserved by its hit rectangle.
     quad(x-2,y-2,w+4,h+4,(w+4)/(h+4),h+4,-44,depth,color);
 }
 void frameBox(float x,float y,float w,float h,int bg,int rim){
-    if(save.threeD){solidPanel(x,y,w,h,bg);return;}
+    if(save.viewMode){solidPanel(x,y,w,h,bg);return;}
     cut(x-2,y-2,w+4,h+6,ink);cut(x,y,w,h+2,rim);cut(x+1,y+1,w-2,h-1,bg);
 }
 void button(int a,int x,int y,int w,int h,const char*label,bool primary=false,int sym=-1,float z=1.4f){
     int left=x-w/2,top=y-h/2;
     hit(x,y,w+3,h+4,a);
     frameBox(left,top,w,h,primary?accent:panel,primary?buttonShadow:edgeColor);
-    if(!save.threeD)rect(left+3,top+1,w-6,1,white,primary?.75f:.22f);
+    if(!save.viewMode)rect(left+3,top+1,w-6,1,white,primary?.75f:.22f);
     float textWidth=label?(length(label)*6-1)*z:0;
     if(label&&sym>=0){
         z=min(z,(w-26.f)/(length(label)*6-1));
@@ -95,7 +117,8 @@ void button(int a,int x,int y,int w,int h,const char*label,bool primary=false,in
     if(label)text(label,groupLeft+(sym>=0?19:0)+textWidth*.5f,y,z,primary?ink:white,!primary);
 }
 void currency(float x,float y,float size){
-    if(save.threeD)quad(x-size*.75f,y-size*.5625f,size*1.5f,size*1.125f,512,488,32,24,accent);
+    if(isLowPoly())lowpoly::token(0,x,y,size,accent);
+    else if(save.viewMode)quad(x-size*.75f,y-size*.5625f,size*1.5f,size*1.125f,512,488,32,24,accent);
     else icon(themes[theme].food,x,y,size);
 }
 #include "popup.hpp"
@@ -104,7 +127,7 @@ void wallet(){
     currency(21,19,14);number(save.coins,45,19,save.coins>999?1:1.3f,gold,32);
 }
 void premiumBackground(int id,float x,float y,float w,float h){
-    quad(x,y,w,h,w/h,0,save.threeD?-43:-42,id*4096.f+timeMs*.001f,0xffffff);
+    quad(x,y,w,h,w/h,0,save.viewMode?-43:-42,id*4096.f+timeMs*.001f,0xffffff);
 }
 void mapBackground(int id,float x,float y,float w,float h){
     // Original display IDs remain distinct from the premium scenery IDs.
@@ -298,6 +321,12 @@ void missions(){
     button(Return,x,y+100,126,20,"DONE",true);
 }
 void sceneTile(int id,int material,float x,float y,float w,float h,float cols,float rows){
+    if(isLowPoly()){
+        if(material==-30)lowpoly::floor(id,x,y,w,h,cols,rows);
+        else if(material==-33)lowpoly::token(0,x+w*.5f,y+h*.5f,w,lowpoly::styles[id].food);
+        // The faceted board has no LCD raster overlay.
+        return;
+    }
     quad(x,y,w,h,cols,rows,material,id*4096.f+timeMs*.001f,0xffffff);
 }
 void floorTiles(int id,float x,float y,float w,float h,int cols,int rows){
@@ -311,17 +340,17 @@ void floorTiles(int id,float x,float y,float w,float h,int cols,int rows){
 void mapPreview(int x,int y){
     bool obstacles=category==Obstacles;
     int map=obstacles?save.map:choice;
-    if(save.threeD&&!obstacles){mapSample(map,x,y);return;}
+    if(save.viewMode&&!obstacles){mapSample(map,x,y);return;}
     int cols=obstacles||!save.mode?grid::cols:16;
     int rows=cols==16?16:grid::rows;
     float d=54.f/rows,left=x-cols*d*.5f;
-    if(save.threeD)sceneTile(map,-30,left,y-27,d*cols,54,cols,rows);
+    if(save.viewMode)sceneTile(map,-30,left,y-27,d*cols,54,cols,rows);
     else floorTiles(map,left,y-27,d*cols,54,cols,rows);
     if(obstacles){
         for(int b=0;b<rows;b++)for(int a=0;a<cols;a++){
             if(!grid::wall(a,b,choice))continue;
             float px=left+a*d,py=y-27+b*d;
-            if(save.threeD)raisedBlock(px,py,d,d,1.6f,map);
+            if(save.viewMode)raisedBlock(px,py,d,d,1.6f,map);
             else{
                 rect(px,py,d,d,map?maps[map].wall:edgeColor);
                 rect(px,py,d,1,map?maps[map].trim:lavender);
@@ -330,7 +359,10 @@ void mapPreview(int x,int y){
     }
     int color=playerColor(map);
     float py=y+d*.5f;
-    if(save.threeD&&!squareSnake()){
+    if(isLowPoly()){
+        for(int i=4;i>=0;--i)
+            lowpoly::segment(x-(i+.5f)*d,py,d,{1,0},squareSnake()?squareChoice:save.skin,part(i,5),color);
+    }else if(save.viewMode&&!squareSnake()){
         auto point=[&](int i){return Vec{x-(i+.5f)*d,py};};
         snake3d::sweep(5,point,{1,0},d,save.skin,color,false);
     }else for(int i=0;i<5;i++){
@@ -338,7 +370,7 @@ void mapPreview(int x,int y){
         if(squareSnake())trackCell(px,py,d,Right,Right,i,4,map,color,-24);
         else pixelSegment(px,py,i?d:d*1.36f,{1,0},save.skin,part(i,5),color);
     }
-    if(save.threeD)sceneTile(map,-33,x+2*d,py-d*.5f,d,d,1,1);
+    if(save.viewMode)sceneTile(map,-33,x+2*d,py-d*.5f,d,d,1,1);
     else currency(x+2.5f*d,py,d*1.45f);
 }
 
@@ -362,10 +394,13 @@ void powerStat(int lv,int x,int y,int c){
 void powerPreview(int x,int y){
     int lv=level(choice);
     const auto &power=powers[choice];
-    glow(x-34,y-5,23,power.light,.45f+.25f*wave(timeMs,1200));
-    icon(44+(timeMs/95)%8,x-34,y-5,34,power.light);
     bool discount=choice==Paradise-1;
-    icon(discount?8:power.icon,x-34,y-6+2*wave(timeMs,1200),23);
+    if(isLowPoly())lowpoly::pickup(choice+1,x-34,y-5,38);
+    else{
+        glow(x-34,y-5,23,power.light,.45f+.25f*wave(timeMs,1200));
+        icon(44+(timeMs/95)%8,x-34,y-5,34,power.light);
+        icon(discount?8:power.icon,x-34,y-6+2*wave(timeMs,1200),23);
+    }
     if(choice==HeadStart-1){
         text(lv>1?"OWNED":"UNLOCK",x+13,y-6,1.2f,accent);
         text("150 PTS",x,y+15,1.1f);
@@ -435,7 +470,7 @@ void shop(){
     else if(!power&&unlocked())text(selected?"EQUIPPED":"OWNED",x,y+56,1.14f);
     else{currency(x-15,y+56,12);number(price(),x+6,y+56,1.3f,gold);}
     button(lockedMap?Goals:selected?Return:Purchase,x,y+79,136,22,lockedMap?"VIEW QUESTS":selected?"DONE":power?(choice==HeadStart-1?"BUY":"UPGRADE"):unlocked()?"EQUIP":"BUY + EQUIP",true);
-    const char *hint=category==Obstacles?"REWIND ONLY / 2D + 3D":category==Skins?(save.threeD?"3D / REWIND + ARENA":"2D / REWIND + ARENA"):power?powers[choice].effect:
+    const char *hint=category==Obstacles?"REWIND ONLY":category==Skins?(isLowPoly()?"LOW-POLY / REWIND + ARENA":save.viewMode?"3D / REWIND + ARENA":"2D / REWIND + ARENA"):power?powers[choice].effect:
         category==Maps?"APPEARANCE ONLY":themeShop()?(!choice?"FOLLOWS EQUIPPED MAP":lockedMap?"UNLOCK WITH THIS MAP":"FIXED ACROSS ALL MAPS"):"1 FOOD +1 SHOP CREDIT";
     text(hint,x,y+104,1,lavender);
 }
@@ -475,6 +510,10 @@ void sparkle(float x,float y,float z){
         if(!save.mode&&(px<x-z*.5f||py<y-z*.5f||
             px>x+(grid::portrait()?grid::rows:grid::cols)*z-z*.5f||
             py>y+(grid::portrait()?grid::cols:grid::rows)*z-z*.5f))continue;
+        if(isLowPoly()&&!save.mode){
+            px-=(py-CY)*lowpoly::boardSkew;
+            py=screenY(py);
+        }
         if(&s<sparks+70){
             float scale=(&s<sparks+25?4-3*t:2-2*t)*(.75f+.25f*t);
             d=z*scale/8;
@@ -484,6 +523,7 @@ void sparkle(float x,float y,float z){
 }
 #include "vfx.hpp"
 void fruit(int k,float x,float y,float d,float opacity=1){
+    if(isLowPoly()){lowpoly::pickup(k,x,y,d,opacity);return;}
     int c=k?powers[k-1].light:themes[theme].light;
     if(projecting&&k<=Pollen){
         if(save.map!=KoiGarden)glow(x,y,d*(k?1.35f:.88f),k?c:displays[save.map].food,k?.45f*opacity:.25f);
@@ -514,12 +554,15 @@ void multiplier(int value,float x,float y,float scale,int color,float opacity=1,
 }
 void board(){
     using namespace grid;
-    projecting=save.threeD;
+    projecting=save.viewMode;
     int nx=portrait()?rows:cols,ny=portrait()?cols:rows;
     float rim=projecting?1.f:0.f;
     float d=min((W-16)/(nx+2*rim),(H-76)/(ny+2*rim));
+    if(isLowPoly())d=min((W-6)/(nx+3.1f+ny*lowpoly::boardSkew),(H-75)/(ny*pitchCos+3.9f));
     float x=CX-nx*d/2,y=CY-ny*d/2;
-    if(projecting){
+    if(isLowPoly()){
+        lowpoly::boardBase(x,y,d,nx,ny);
+    }else if(projecting){
         // The 14 by 22 grid includes the outer ring of blocked cells.
         const auto &displayStyle=displays[save.map];
         for(int b=-1;b<=ny;b++)for(int a=-1;a<=nx;a++){
@@ -531,8 +574,9 @@ void board(){
         frameBox(x-2,y-2,d*nx+4,d*ny+4,ink,edgeColor);
     }
     floorTiles(save.map,x,y,d*nx,d*ny,nx,ny);
+    if(isLowPoly())lowpoly::boardGarden(x,y,d,nx,ny);
     Vec head=orient(display(0));
-    if(projecting&&save.map==Meadow){
+    if(projecting&&!isLowPoly()&&save.map==Meadow){
         // Dark Ages lights the dark grid around the moving head.
         glow(x+(head.x+.5f)*d,y+(head.y+.5f)*d,5*d,0xff490d,.34f);
     }
@@ -576,7 +620,7 @@ void board(){
 
     float hx=x+head.x*d,hy=y+head.y*d;
     int color=screen==Reversing?0x75ecff:playerColor(save.map);
-    if(magnet||(projecting&&squareSnake()&&save.map!=KoiGarden))glow(hx,hy,d*(magnet?3.f:1.75f),color,.36f);
+    if(!isLowPoly()&&(magnet||(projecting&&squareSnake()&&save.map!=KoiGarden)))glow(hx,hy,d*(magnet?3.f:1.75f),color,.36f);
     drawTrack(x,y,d,color);
     if(remaining&&screen==Reversing)
         vfx::rewind(hx,hy,d,1-(remaining-elapsed/55.f)/max(1,rewindSteps));
@@ -603,9 +647,10 @@ void board(){
     if(zap)vfx::bolt(hx,hy,x+screenCell(zapCell).x*d,y+screenCell(zapCell).y*d,0xbca2ff);
     if(projecting){
         screenRaster(x-d*.5f,y-d*.5f,d*nx,d*ny,nx,ny);
+        if(isLowPoly())hx-=(hy-CY)*lowpoly::boardSkew;
         hy=screenY(hy);projecting=false;
     }
-    if(save.threeD){
+    if(save.viewMode){
         if(shake)vfx::crashWaves(hx,hy,d,shake);
         for(auto &p:indicators)if(p.remaining>0){
             Vec at=screenCell(p.cell);
@@ -613,6 +658,7 @@ void board(){
             bool named=k&&k!=MultiPoint&&k!=Double&&k!=HeadStart;
             float u=1-p.remaining/(named?1000.f:1500.f);
             float ax=x+at.x*d,ay=y+at.y*d;
+            if(isLowPoly()){ax-=(ay-CY)*lowpoly::boardSkew;ay=screenY(ay);}
             if(named){
                 float scale=1+.5f*u;
                 float half=length(powers[k-1].name)*3*scale;
@@ -631,8 +677,8 @@ void board(){
         }
     }
     sparkle(x,y,d);
-    if(shake&&save.threeD)vfx::distort(hx,hy,d,shake);
-    if(flash&&!save.threeD){
+    if(shake&&save.viewMode)vfx::distort(hx,hy,d,shake);
+    if(flash&&!save.viewMode){
         float ax=clamp(hx,23.f,W-23.f),ay=hy+(hy<48?1.3f:-1.3f)*d;
         if(lastKind==Double)multiplier(scoreRate(),ax,ay,1.3f,gold);
         else if(lastPoints){text("+",ax-11,ay,1,gold);number(lastPoints,ax+4,ay,1,gold,22);}
@@ -664,6 +710,7 @@ void board(){
         icon(27,CX+58,ty,11);number(pathStep,CX+71,ty,1,white);
         text("/",CX+81,ty,1,lavender);number(pathLength,CX+92,ty,1,gold);
     }
+    if(isLowPoly()&&screen==Ready)return;
     cut(CX-45,H-26,90,18,ink);
     icon(8,CX-36,H-17,12,accent);
     text("REWIND",CX-10,H-17,1);
@@ -770,7 +817,7 @@ void arenaView(){
     float x=CX-head.x*z,y=CY-head.y*z;
     float span=extent*z;
     shade(ink,.8f);
-    projecting=save.threeD;
+    projecting=save.viewMode;
     floorTiles(save.map,x,y,span,span,128,128);
     rect(x,y,span,2,0xff6666);rect(x,y+span,span,2,0xff6666);
     rect(x,y,2,span,0xff6666);rect(x+span,y,2,span,0xff6666);
@@ -785,17 +832,17 @@ void arenaView(){
         }
     });
     sparkle(x,y,z);
-    int botDrawLimit=projecting&&!squareSnake()?2100:2400;
+    int botDrawLimit=projecting&&!squareSnake()&&!isLowPoly()?2100:2400;
     for(int j=players-1;j>=0;--j){
         // Reserve room for the player, 1000 minimap markers and HUD controls.
         auto &w=snakes[j];if(!w.n||(j&&count>botDrawLimit))continue;
         Vec d=w.pos[0]-head;
         if(absf(d.x)>rangeX/z+7*w.n+20||absf(d.y)>rangeY/z+7*w.n+20)continue;
         float bodyZ=z*bodyScale(w.n);
-        int skin=j?(save.threeD?j%skinCount:0):save.skin;
+        int skin=j?(save.viewMode?j%skinCount:0):save.skin;
         int color=j?wormColor(j):playerColor(save.map);
         bool square=j?projecting&&squareSnake():squareSnake();
-        if(projecting&&!square){
+        if(projecting&&!square&&!isLowPoly()){
             auto point=[&](int i){return Vec{x,y}+w.pos[i]*z;};
             if(w.fast)glow(point(0).x,point(0).y,12*z,color,.52f);
             snake3d::sweep(w.n,point,w.heading,9.5f*bodyZ,skin,color,screen==Playing);
@@ -804,12 +851,14 @@ void arenaView(){
         for(int i=w.n-1;i>=0;i--){
             float a=x+w.pos[i].x*z,b=y+w.pos[i].y*z;
             if(a<low.x-25||b<low.y-25||a>high.x+25||b>high.y+25)continue;
-            if((projecting&&!i&&save.map!=KoiGarden)||w.fast)glow(a,b,12*z,color,.52f);
+            if(!isLowPoly()&&((projecting&&!i&&save.map!=KoiGarden)||w.fast))glow(a,b,12*z,color,.52f);
             Vec dir=i?w.pos[i-1]-w.pos[min(i+1,w.n-1)]:w.heading;
             if(dir.len2()<.001f)dir=w.heading;
             dir=dir.unit();
             int role=part(i,w.n);
-            if(square){
+            if(isLowPoly()){
+                lowpoly::segment(a,b,(i?9.f:10.5f)*bodyZ,dir,square?squareChoice:skin,role,color);
+            }else if(square){
                 quad(a-6*bodyZ,b-6*bodyZ,12*bodyZ,12*bodyZ,dir.x,dir.y,-26,4*save.map+role,color);
             }else{
                 if(!j&&!i)tongue(a,b,11.f*bodyZ,dir);
@@ -821,7 +870,7 @@ void arenaView(){
                 bool underMap=a<90&&ly<102,underScores=a>W-115&&ly<107;
                 if(j&&a>=22&&a<=W-22&&ly>=34&&ly<H-40&&!underMap&&!underScores)
                     label(j,a,ly,.88f,color);
-                projecting=save.threeD;
+                projecting=save.viewMode;
             }
         }
     }
@@ -878,14 +927,14 @@ void gameHud(){
     const int width=foodWidth+(rate>1?badgeWidth:0);
     // The fruit total and points per fruit share a single silhouette.
     cut(left,5,width,20,ink);
-    if(save.threeD){
-        if(save.map==KoiGarden)cut(left+2,7,16,16,0xcdec87);
+    if(save.viewMode){
+        if(save.map==KoiGarden&&!isLowPoly())cut(left+2,7,16,16,0xcdec87);
         sceneTile(save.map,-33,left+2,7,16,16,1,1);
     }else currency(left+10,15,compact?11:13);
     number(eaten,left+foodWidth/2+8,15,1.35f,white,foodWidth-20);
     if(rate>1){
         int x=left+foodWidth;
-        cut(x,7,badgeWidth-2,16,save.threeD?accent:gold);
+        cut(x,7,badgeWidth-2,16,save.viewMode?accent:gold);
         multiplier(rate,x+(badgeWidth-2)*.5f,15,1.35f,ink,1,badgeWidth-6);
     }
     const int half=compact?34:48;
@@ -897,9 +946,9 @@ void gameHud(){
 void paint(){
     paintedScreen=screen;paintedMode=save.mode;
     count=nHits=0;selectPalette();
-    pitchCos=save.mode?.82f:1.f;
-    if(screen==Home&&save.threeD){menu3d::home();homeVersion();return;}
-    if(!save.threeD)landscape();
+    pitchCos=isLowPoly()?(save.mode?.82f:.76f):save.mode?.82f:1.f;
+    if(screen==Home&&save.viewMode){menu3d::home();homeVersion();return;}
+    if(!save.viewMode)landscape();
     else if(screen==Options||screen==Players||screen==Help||screen==Credits||screen==Achievements||screen==Missions||screen==Standings||screen==Shop)
         menu3d::backdrop();
     if(screen==Home){home();homeVersion();return;}
@@ -911,11 +960,8 @@ void paint(){
     if(screen==Credits){credits();return;}
     if(screen==Achievements){achievements();return;}
     if(screen==Missions){missions();return;}
-    if(save.threeD){
-        Vec p=view.local(0,0);
-        if(uiMap>=mapCount)premiumBackground(uiMap-mapCount,p.x,p.y,1/view.sx,1/view.sy);
-        else mapBackground(uiMap,p.x,p.y,1/view.sx,1/view.sy);
-    }else shade(ink,.55f);
+    if(save.viewMode)menu3d::backdrop();
+    else shade(ink,.55f);
     if(save.mode)arenaView();else board();
     gameHud();
     if(bonus){
@@ -929,8 +975,9 @@ void paint(){
         }
     }
     if(screen==Ready||screen==Reversing){
-        cut(CX-89,CY+24,178,23,ink);
-        text(screen==Reversing?"REWINDING...":save.mode?"DRAG OR ARROWS TO STEER":"SWIPE OR ARROWS TO MOVE",CX,CY+35,1.15f,accent);
+        int promptY=isLowPoly()&&!save.mode&&screen==Ready?H-17:CY+35;
+        cut(CX-89,promptY-11,178,23,ink);
+        text(screen==Reversing?"REWINDING...":save.mode?"DRAG OR ARROWS TO STEER":"SWIPE OR ARROWS TO MOVE",CX,promptY,1.15f,accent);
     }
     if(showingImpact()){nHits=0;return;}
     if(screen==Pause||screen==Dead||screen==Won){nHits=0;overlay();}
