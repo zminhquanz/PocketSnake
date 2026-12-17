@@ -52,7 +52,10 @@ try{
         ...Array.from({length:6},(_,i)=>sample(-36,512*i+4.25,2,1,7)),
         ...Array.from({length:6},(_,i)=>sample(-37,i,1,0)),
         sample(-39,4.25,2,1,7),sample(-41,0,1,0),
-        ...[0,.25,.5,.75,.99].map(t=>sample(-24,5+t,2,1,4))];
+        ...[0,.25,.5,.75,.99].map(t=>sample(-24,5+t,2,1,4)),
+        ...[0,4096,8192,3].map(t=>sample(-43,t,1.6,0)),
+        sample(-44,.7,1.6,30),sample(-44,1.2,1.6,30),sample(-44,1,1,244),
+        ...Array.from({length:7},(_,i)=>sample(-45,4096*i,1.6,0)),sample(-45,3,1.6,0)];
     },[...strip]);
     const [hit,echo,end,back,near,magnet,shield,bolt,earlier]=samples;
     for(const s of samples.slice(0,22))assert.equal(s.corner,0,renderer+' leaked into quad corners');
@@ -96,10 +99,19 @@ try{
     for(const part of tubes)assert(part.arc&&part.inlet&&part.outlet,'continuous curved tube');
     for(const part of heads)assert(part.center>0&&part.top===0&&part.bottom===0);
     for(const shade of samples.slice(56,58))assert(shade.peak>0&&shade.peak<10&&shade.corner===0);
-    const exiting=samples.slice(58);
+    const exiting=samples.slice(58,63);
     assert.equal(exiting[0].inlet,0,'the incoming edge must be cleared when the tail reaches a bend');
     assert(exiting[0].outlet>0&&exiting[2].outlet>0&&exiting[4].outlet===0);
     assert.equal(unique(exiting),5,'tail advances along the exit of a square turn');
+    const worlds=samples.slice(63,67),controls=samples.slice(67,70);
+    assert.equal(unique(worlds),4,'three solid worlds and perspective camera motion');
+    assert(worlds.every(s=>s.shades>100&&s.center>0),'lit, visible scene geometry');
+    assert.equal(unique(controls),3,'control depth and panel size affect the projected solid');
+    assert(controls.every(s=>s.center>50&&s.corner===0),'solid face with transparent corners');
+    const displays=samples.slice(70,77);
+    assert.equal(unique(displays),7,'original display materials never collapse into three premium scenes');
+    assert(displays.every(s=>s.shades>40),'lit display face, bezel and surroundings');
+    assert.notEqual(displays[0].signature,samples[77].signature,'3D display camera moves in world space');
     console.log(renderer+' effects and 3D snake surfaces passed');
     await page.close();
   }

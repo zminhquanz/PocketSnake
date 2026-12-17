@@ -13,6 +13,185 @@ float glint(vec2 p,float t){
 float zig(float t){
     return 4.0*abs(fract(t)-.5)-1.0;
 }
+struct WorldHit {float distance;vec3 normal;vec3 albedo;};
+vec4 boxHit(vec3 ro,vec3 rd,vec3 center,vec3 extent){
+    vec3 inv=sign(rd)/max(abs(rd),vec3(.00001));
+    vec3 a=(center-extent-ro)*inv,b=(center+extent-ro)*inv;
+    vec3 nearFace=min(a,b),farFace=max(a,b);
+    float entry=max(nearFace.x,max(nearFace.y,nearFace.z));
+    float exit=min(farFace.x,min(farFace.y,farFace.z));
+    if(entry<.001||entry>exit)return vec4(10000,0,0,0);
+    vec3 n=-sign(rd)*step(vec3(entry-.0001),nearFace);
+    return vec4(entry,normalize(n));
+}
+vec4 sphereHit(vec3 ro,vec3 rd,vec3 center,float radius){
+    vec3 p=ro-center;
+    float b=dot(p,rd),d=b*b-dot(p,p)+radius*radius;
+    if(d<0.0)return vec4(10000,0,0,0);
+    float entry=-b-sqrt(d);
+    if(entry<.001)return vec4(10000,0,0,0);
+    return vec4(entry,normalize(ro+rd*entry-center));
+}
+WorldHit worldHit(vec3 ro,vec3 rd,float kind,float t){
+    WorldHit hit=WorldHit(10000.0,vec3(0,1,0),vec3(0));
+    for(int i=0;i<12;i++){
+        float f=float(i);
+        vec4 candidate;
+        vec3 material;
+        if(kind<.5){
+            vec3 center=vec3((mod(f,4.0)-1.5)*2.7,2.1,(floor(f/4.0)-.5)*5.2);
+            vec3 extent=vec3(.35,2.1,.35);
+            if(i==8){center=vec3(0,4.4,0);extent=vec3(4.8,.35,3.0);}
+            if(i==9){center=vec3(0,.18,0);extent=vec3(5.2,.18,3.4);}
+            if(i==10){center=vec3(-6,1.3,2);extent=vec3(.6,1.3,.6);}
+            if(i==11){center=vec3(6,.4,-1);extent=vec3(1.0,.4,1.3);}
+            candidate=boxHit(ro,rd,center,extent);
+            material=vec3(.66,.43,.27);
+        }else if(kind<1.5){
+            float group=floor(f/3.0),level=mod(f,3.0);
+            vec3 center=vec3((group-1.5)*3.1+.22*sin(level*2.0+group),.5+level*.85,2.0*sin(group*2.0));
+            candidate=sphereHit(ro,rd,center,.8-level*.12);
+            candidate.yzw=normalize(floor(candidate.yzw*5.0+.5));
+            material=mix(vec3(.21,.52,.47),vec3(.81,.34,.32),mod(group,2.0));
+        }else{
+            vec3 center=vec3((mod(f,4.0)-1.5)*3.0,2.2,(floor(f/4.0)-.5)*4.0);
+            vec3 extent=vec3(.65,2.2,.65);
+            if(i==8){center=vec3(0,1.2,-3);extent=vec3(4.9,1.2,.35);}
+            if(i==9){center=vec3(0,3.1,-3);extent=vec3(5.0,.25,.55);}
+            if(i==10){center=vec3(-6,.5,3);extent=vec3(1.3,.5,1);}
+            if(i==11){center=vec3(6,.8,1);extent=vec3(1,.8,1.2);}
+            candidate=boxHit(ro,rd,center,extent);
+            material=vec3(.22,.20,.25);
+        }
+        if(candidate.x<hit.distance)hit=WorldHit(candidate.x,candidate.yzw,material);
+    }
+    return hit;
+}
+vec4 worldScene(vec2 uv,vec4 tile,vec4 color){
+    float kind=floor(tile.w/4096.0),t=tile.w-kind*4096.0;
+    float angle=.83+.07*sin(t*.10);
+    vec3 ro=vec3(11.0*cos(angle),6.4,11.0*sin(angle));
+    vec3 forward=normalize(vec3(0,1.3,0)-ro);
+    vec3 right=normalize(cross(forward,vec3(0,1,0))),up=cross(right,forward);
+    vec2 screen=(uv-.5)*vec2(tile.x,-1.0);
+    vec3 rd=normalize(forward*1.18+right*screen.x+up*screen.y);
+    WorldHit hit=worldHit(ro,rd,kind,t);
+    vec3 ground=kind<.5?vec3(.40,.26,.18):kind<1.5?vec3(.055,.21,.23):vec3(.105,.09,.13);
+    vec3 fog=kind<.5?vec3(.53,.33,.27):kind<1.5?vec3(.04,.18,.25):vec3(.23,.13,.18);
+    bool floorHit=false;
+    if(rd.y<-.001){
+        float floorDistance=-ro.y/rd.y;
+        if(floorDistance<hit.distance){
+            hit=WorldHit(floorDistance,vec3(0,1,0),ground);
+            floorHit=true;
+        }
+    }
+    if(hit.distance>500.0)return vec4(fog*(.65+.35*max(0.0,rd.y)),1);
+    vec3 p=ro+rd*hit.distance,light=normalize(vec3(-.6,1.0,.5));
+    float diffuse=max(0.0,dot(hit.normal,light));
+    float shadow=worldHit(p+hit.normal*.025,light,kind,t).distance<100.0?.30:1.0;
+    float detail=fract(p.x*.6)*fract(p.z*.6);
+    vec3 surface=hit.albedo*(.34+diffuse*shadow*.86);
+    if(floorHit)surface*=.86+.14*detail;
+    if(kind>1.5&&floorHit){
+        float river=abs(p.x-4.0*sin(p.z*.24));
+        if(river<.24)surface=vec3(1,.29,.055)*(.8+.2*sin(p.z*4.0-t));
+    }
+    if(kind>.5&&kind<1.5)surface+=vec3(.03,.10,.11)*pow(max(0.0,sin(p.x*3.0+p.z*2.0+t*.5)),8.0);
+    surface*=mix(vec3(1),color.rgb,.12);
+    float mist=1.0-exp(-hit.distance*.025);
+    return vec4(mix(surface,fog,mist),1);
+}
+vec4 solidControl(vec2 uv,vec4 tile,vec4 color){
+    float aspect=max(.2,tile.x);
+    vec2 p=(uv-.5)*vec2(aspect*2.0,2.0);
+    float height=max(14.0,tile.y),depth=8.0/height*clamp(tile.w,.7,1.3);
+    vec3 ray=normalize(vec3(-.8,1.0,-3.0));
+    vec3 origin=vec3(p+vec2(.8,-1.0),3);
+    vec3 size=vec3(aspect-6.0/height,1.0-8.0/height,depth);
+    vec4 hit=boxHit(origin,ray,vec3(0),size);
+    if(hit.x>500.0){
+        vec4 shadow=boxHit(origin-vec3(.06,-.07,-.15),ray,vec3(0),size);
+        return vec4(0,0,0,shadow.x<500.0?.38:0.0);
+    }
+    vec3 point=origin+ray*hit.x,n=hit.yzw;
+    if(n.z>.5){
+        vec2 edge=size.xy-abs(point.xy);
+        float bevel=2.4/height;
+        if(min(edge.x,edge.y)<bevel){
+            n=normalize(vec3(sign(point.xy)*step(edge,vec2(bevel))*.8,1));
+        }
+    }
+    float lighting=.57+.67*max(0.0,dot(n,normalize(vec3(-.4,-.6,1))));
+    vec3 surface=color.rgb*lighting;
+    float highlight=pow(max(0.0,dot(reflect(-normalize(vec3(-.4,-.6,1)),n),-ray)),20.0);
+    surface+=vec3(.11)*highlight;
+    return vec4(surface,color.a);
+}
+
+vec4 premiumScene(vec2 coord,vec4 tile){
+    float kind=floor(tile.w/4096.0),t=tile.w-kind*4096.0;
+    vec2 p=floor(coord*vec2(512,288))/vec2(512,288);
+    vec2 q=vec2(p.x*tile.x,p.y);
+    vec3 c;
+    if(kind<.5){
+        c=mix(vec3(.12,.09,.19),vec3(.83,.39,.29),p.y);
+        vec2 sun=(p-vec2(.22,.30))*vec2(tile.x,1);
+        if(length(sun)<.105)c=vec3(1,.79,.48);
+        for(int i=0;i<4;i++){
+            float f=float(i);
+            float dune=.57+f*.105+.045*sin(q.x*(3.0+f)+f*1.9);
+            if(p.y>dune)c=mix(vec3(.53,.24,.27),vec3(.17,.11,.18),f/3.0);
+            if(abs(p.y-dune)<.004)c+=vec3(.12,.065,.025);
+        }
+        float roof=.41+abs(p.x-.79)*1.1;
+        if(p.x>.65&&p.x<.93&&p.y>roof&&p.y<.70)c=vec3(.24,.14,.20);
+        if(p.x>.69&&p.x<.89&&p.y>.53&&p.y<.70){
+            c=vec3(.12,.09,.15);
+            if(fract((p.x-.69)*30.0)<.28)c=vec3(.69,.38,.29);
+        }
+        if(p.x>.65&&p.x<.93&&abs(p.y-.7)<.012)c=vec3(.63,.33,.27);
+    }else if(kind<1.5){
+        c=mix(vec3(.06,.29,.37),vec3(.02,.055,.13),p.y);
+        float rays=pow(max(0.0,sin((p.x+p.y*.19)*23.0+.18*sin(t*.14))),12.0);
+        c+=vec3(.07,.20,.20)*rays*(1.0-p.y)*.55;
+        for(int i=0;i<4;i++){
+            float f=float(i);
+            float ridge=.69+.075*f+.035*sin(q.x*5.0+f*2.3);
+            if(p.y>ridge)c=mix(vec3(.055,.27,.30),vec3(.025,.095,.16),f/3.0);
+        }
+        for(int i=0;i<12;i++){
+            float f=float(i),side=mod(f,2.0);
+            float x=side<.5?.025+f*.012:.97-f*.009;
+            float top=.65+.12*sin(f*2.7);
+            float stem=x+.012*sin(p.y*17.0+f);
+            if(p.y>top&&p.y<.98&&abs(p.x-stem)<.004+(.98-p.y)*.009)
+                c=mix(vec3(.30,.47,.40),vec3(.72,.35,.37),mod(f,3.0)/2.0);
+            vec2 bubble=(p-vec2(fract(f*.173+.07),fract(.9-f*.071-t*.007)))*vec2(tile.x,1);
+            if(abs(length(bubble)-.005)<.0018)c=vec3(.37,.69,.70);
+        }
+    }else{
+        c=mix(vec3(.075,.07,.13),vec3(.40,.15,.18),p.y);
+        for(int i=0;i<4;i++){
+            float f=float(i);
+            float mountain=.56+.095*f-.20*abs(sin(q.x*(2.1+f*.3)+f*1.2));
+            if(p.y>mountain)c=mix(vec3(.30,.16,.21),vec3(.075,.065,.11),f/3.0);
+            if(abs(p.y-mountain)<.003)c+=vec3(.12,.035,.01);
+        }
+        float river=.13+.055*sin(p.y*13.0)+.035*sin(p.y*29.0);
+        if(p.y>.63&&abs(p.x-river)<(.012+.05*(p.y-.63)))
+            c=mix(vec3(.87,.25,.10),vec3(1,.64,.25),.5+.5*sin(p.y*80.0-t*.6));
+        float tower=abs(p.x-.82);
+        if(tower<.055&&p.y>.39&&p.y<.77){
+            c=vec3(.075,.06,.11);
+            if(fract(p.y*29.0)<.09)c=vec3(.32,.18,.22);
+            if(tower<.008&&p.y>.48&&p.y<.56)c=vec3(1,.43,.17);
+        }
+        if(tower<.067&&p.y>.37&&p.y<.40&&fract(p.x*70.0)<.6)c=vec3(.075,.06,.11);
+    }
+    c*=.88+.12*(1.0-length(p-.5));
+    return vec4(c,1);
+}
 
 // tile.xy is the quad span in cells. Overlay and pickup use straight alpha.
 vec4 rewindScene(vec2 uv, vec4 tile, vec4 color){
@@ -174,6 +353,72 @@ vec4 rewindScene(vec2 uv, vec4 tile, vec4 color){
         }
     }
     return vec4(clamp(rgb,vec3(0.0),vec3(1.0)),1.0);
+}
+
+// The original display treatments share geometry, never a theme ID modulo.
+// LevelManager.InitLevels supplies the raster, grid, reflection and moon motifs.
+WorldHit displayHit(vec3 ro,vec3 rd,float level){
+    vec4 nearest=boxHit(ro,rd,vec3(0,-.35,0),vec3(7,.35,5.2));
+    float material=0.0;
+    for(int i=0;i<4;i++){
+        float side=float(i);
+        vec3 center=vec3(0,.06,(side*2.0-1.0)*5.2);
+        vec3 size=vec3(7.18,.17,.18);
+        if(i>1){center=vec3((side*2.0-5.0)*7.0,.06,0);size=vec3(.18,.17,5.2);}
+        vec4 candidate=boxHit(ro,rd,center,size);
+        if(candidate.x<nearest.x){nearest=candidate;material=1.0;}
+    }
+    if(level==6.0){
+        vec4 moon=sphereHit(ro,rd,vec3(-5.2,2.0,-2.8),1.15);
+        if(moon.x<nearest.x){nearest=moon;material=2.0;}
+    }
+    return WorldHit(nearest.x,nearest.yzw,vec3(material,0,0));
+}
+vec4 mapWorldScene(vec2 uv,vec4 tile){
+    float level=floor(tile.w/4096.0),t=tile.w-level*4096.0;
+    vec3 ro=vec3(2.8+.18*sin(t*.09),8.8,11);
+    vec3 forward=normalize(vec3(0,-.1,0)-ro);
+    vec3 right=normalize(cross(forward,vec3(0,1,0))),up=cross(right,forward);
+    vec2 screen=(uv-.5)*vec2(tile.x,-1.0);
+    vec3 rd=normalize(forward*1.12+right*screen.x+up*screen.y);
+    WorldHit hit=displayHit(ro,rd,level);
+    bool ground=false;
+    if(rd.y<-.001){
+        float groundDistance=(-1.0-ro.y)/rd.y;
+        if(groundDistance<hit.distance){hit=WorldHit(groundDistance,vec3(0,1,0),vec3(3,0,0));ground=true;}
+    }
+    vec3 fog=rewindScene(uv,vec4(14,22,-31,tile.w),vec4(1)).rgb;
+    if(hit.distance>500.0){return vec4(fog,1);}
+    vec3 p=ro+rd*hit.distance;
+    vec2 surfaceUv=p.xz/vec2(14,10.4)+.5;
+    vec3 paint=rewindScene(surfaceUv,vec4(14,22,-30,tile.w),vec4(1)).rgb;
+    if(hit.albedo.x==1.0||hit.normal.y<.5){
+        vec2 rimUv=vec2(.5,.04);
+        if(level==5.0){rimUv.x=.2+.5*fract((p.x+p.z)*.14);}
+        paint=rewindScene(rimUv,vec4(14,22,-32,tile.w),vec4(1)).rgb;
+    }
+    if(ground){paint=fog*.60+vec3(.006);}
+    vec3 light=normalize(vec3(-.6,1.0,.5)),normal=hit.normal;
+    // Rounded diode faces catch the same light as the surrounding solid bezel.
+    if(level==1.0&&hit.albedo.x==0.0&&normal.y>.5){
+        vec2 diode=fract(surfaceUv*vec2(42,66))-.5;
+        float bulb=1.0-smoothstep(.15,.48,length(diode));
+        normal=normalize(vec3(diode.x*bulb*.7,1,diode.y*bulb*.7));
+    }
+    float shadow=1.0;
+    if(displayHit(p+hit.normal*.025,light,level).distance<100.0){shadow=.38;}
+    float diffuse=max(0.0,dot(normal,light));
+    vec3 surface=paint*(.52+.60*diffuse*shadow);
+    if(level==2.0&&hit.albedo.x==0.0){
+        float reflection=pow(max(0.0,dot(normal,normalize(light-rd))),28.0);
+        surface+=vec3(.16,.12,.06)*reflection;
+    }
+    if(hit.albedo.x==2.0){
+        float craters=.90+.10*sin(p.x*13.0)*sin(p.y*17.0)*sin(p.z*11.0);
+        surface=vec3(.83,.81,.96)*craters*(.13+.87*diffuse*shadow);
+    }
+    float mist=1.0-exp(-hit.distance*.018);
+    return vec4(mix(surface,fog,mist),1);
 }
 
 vec2 course(float key){
@@ -517,6 +762,14 @@ void main(){
         pixel=snakeHead(uv,tile,color);
     } else if(tile.z==-38.0||tile.z==-40.0){
         pixel=snakeLink(uv,tile,color);
+    } else if(tile.z==-45.0){
+        pixel=mapWorldScene(uv,tile);
+    } else if(tile.z==-43.0){
+        pixel=worldScene(uv,tile,color);
+    } else if(tile.z==-44.0){
+        pixel=solidControl(uv,tile,color);
+    } else if(tile.z==-42.0){
+        pixel=premiumScene(uv,tile);
     } else if(tile.z<=-30.0){
         pixel=rewindScene(uv,tile,color);
     } else if(tile.z==-26.0){

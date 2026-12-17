@@ -5,50 +5,14 @@ void sprite(int id,float x,float y,float w){
 }
 void plate(int x,int y,int w,int h,bool on=false){
     int a=x-w/2,b=y-h/2;
-    cut(a,b+2,w,h+1,ink);
-    cut(a,b,w,h,on?accent:edgeColor);
-    cut(a+1,b+1,w-2,h-2,on?buttonShadow:panel);
-    rect(a+3,b+1,w-6,.6f,white,on?.38f:.13f);
+    solidPanel(a,b,w,h,on?buttonShadow:panel,on?1.2f:1);
 }
 void backdrop(){
     Vec origin=view.local(0,0);
     float width=1/view.sx,height=1/view.sy;
 
-    bool tall=width<height;
-    float step=clamp((tall?width:height)/18.f,12.f,23.f);
-    int col=int(.5f*width/step)+1,row=int(.5f*height/step)+1;
-    sceneTile(uiMap,-31,origin.x,origin.y,width,height,width/step,height/step);
-    shade(ink,uiMap==IceFloes?.36f:.16f);
-    for(int i=-col;i<=col;i++)rect(CX+(i-.5f)*step,origin.y,.42f,height,edgeColor,uiMap==LunarBase?.12f:.31f);
-    for(int j=-row;j<=row;j++)rect(origin.x,CY+(j-.5f)*step,width,.42f,edgeColor,uiMap==LunarBase?.12f:.31f);
-    // A pair of opposed square trails follows the edges of the menu.
-    // Reflect across the diagonal on phones to keep the play controls clear.
-    for(int side=-1;side<=1;side+=2){
-        // Leave space between the first visible bend and the profile strip.
-        int flank=max(8,(tall?row:col)-(tall&&side<0?6:4));
-        int bend=max(3,(tall?col:row)-5);
-        auto cell=[&](int i,int j,float alpha,bool food=false){
-            float x=CX+side*(tall?j:i)*step,y=CY+side*(tall?i:j)*step;
-            float d=step*.94f,l=x-d/2,t=y-d/2;
-            if(food){
-                glow(x,y,step*1.45f,accent,.19f);
-                sceneTile(uiMap,-33,l,t,d,d,1,1);
-                return;
-            }
-            rect(l,t+1,d,d,buttonShadow,alpha);
-            rect(l,t,d,d-1,accent,alpha*.77f);
-            rect(l,t,d,1,white,alpha);
-            rect(l,t,1,d-1,lavender,alpha);
-        };
-        float pulse=wave(timeMs,1800);
-        for(int i=0;i<7;i++)cell(flank+3-i,bend,.08f+.04f*i);
-        for(int j=bend-1;j>=1;j--)cell(flank-3,j,.33f);
-        for(int i=0;i<=3;i++)cell(flank-3+i,0,.36f+.05f*i);
-        for(int j=1;j<=bend;j++)cell(flank,-j,.53f+.22f*j/bend);
-        cell(flank-1,-bend,.9f);
-        cell(flank-2,-bend,.90f+.1f*pulse);
-        cell(flank-4,-bend,1,true);
-    }
+    if(uiMap>=mapCount)premiumBackground(uiMap-mapCount,origin.x,origin.y,width,height);
+    else mapBackground(uiMap,origin.x,origin.y,width,height);
 }
 void toggle(int id,int x,int y,int w,const char* label,bool selected){
     plate(x,y,w,20,selected);
@@ -56,9 +20,10 @@ void toggle(int id,int x,int y,int w,const char* label,bool selected){
     hit(x,y,w+3,24,id);
 }
 void preview(int x,int y){
-    sceneTile(uiMap,-31,x-56,y-27,112,54,10,5);
+    if(uiMap>=mapCount)premiumBackground(uiMap-mapCount,x-56,y-27,112,54);
+    else mapBackground(uiMap,x-56,y-27,112,54);
     plate(x,y-13,98,15);
-    text(displays[uiMap].name,x,y-13,1.04f,white);
+    text(themeName(uiMap+1),x,y-13,1.04f,white);
     plate(x,y+9,52,22,true);
     quad(x-9,y,18,18,960,448,-35,(timeMs%1800)*(6.283185307f/1800),accent);
     quad(x-4,y+4,10,10,920,448,32,32,0xffffff);
@@ -74,7 +39,7 @@ void title(int x,int y){
     float mascotX=x+87*scale,mascotY=top-2*scale+wave(timeMs,1900)*2;
     quad(mascotX,mascotY,39*scale,42*scale,512,416,27,29,0xffffff);
     float foodX=x-104*scale,foodY=top+28*scale;
-    sceneTile(uiMap,-33,foodX-8,foodY-8,16,16,1,1);
+    sceneTile(uiMap>=mapCount?save.map:uiMap,-33,foodX-8,foodY-8,16,16,1,1);
 }
 void home(){
     backdrop();

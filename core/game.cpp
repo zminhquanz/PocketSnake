@@ -92,7 +92,7 @@ int& owned(){return category==Obstacles?challenge().owned:category==Skins?save.s
 int& equipped(){return themeShop()?theme3D():category==Obstacles?challenge().active:category==Skins?save.skin:category==Maps?save.map:save.theme;}
 bool isSquareChoice(){return category==Skins&&choice==squareChoice;}
 bool unlocked(int id){
-    if(themeShop())return canUseTheme(id,save.maps);
+    if(themeShop())return canUseTheme(id,save.maps,save.themes);
     return (category==Skins&&id==squareChoice)||(owned()&(1<<id));
 }
 bool unlocked(){return unlocked(choice);}
@@ -341,10 +341,10 @@ void action(int a){
                 save.coins-=price();level(choice)++;cue(SUpgrade);
                 break;
             }
-            if((category==Maps||themeShop())&&!unlocked()){screen=Missions;break;}
+            if((category==Maps||(themeShop()&&!premiumTheme(choice)))&&!unlocked()){screen=Missions;break;}
             if(!unlocked()){
                 if(save.coins<price()){toast=1250;return;}
-                save.coins-=price();owned()|=1<<choice;
+                save.coins-=price();owned()|=themeShop()?themeOwnershipBit(choice):1<<choice;
             }
             if(category==Skins)squareSnake()=isSquareChoice();
             if(!isSquareChoice())equipped()=choice;

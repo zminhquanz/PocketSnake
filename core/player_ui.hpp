@@ -32,7 +32,8 @@ void editorView(int x,int y){
         for(int i=0;s[i];i++){
             int px=x+(2*i+1-length(s))*10,py=y-11+row*20;
             char label[]={s[i],0};
-            cut(px-9,py-8,18,17,ink);
+            if(save.threeD)solidPanel(px-8,py-7,16,14,ink,.7f);
+            else cut(px-9,py-8,18,17,ink);
             text(label,px,py,1.38f);
             hit(px,py,20,20,NameChar+s[i]);
         }
@@ -70,7 +71,8 @@ void popup(){
         const auto &p=book.entries[i];
         int row=y-68+i*23;
         bool focus=i==cursor;
-        cut(x-102,row-10,204,21,focus?accent:ink);
+        if(save.threeD)solidPanel(x-102,row-9,204,18,focus?accent:ink,.7f);
+        else cut(x-102,row-10,204,21,focus?accent:ink);
         int c=focus?ink:white;
         if(i==book.active)text(">",x-96,row,1,focus?ink:accent,false);
         avatar(p.avatar,x-82,row,17);
@@ -81,7 +83,8 @@ void popup(){
     }
     if(book.count<capacity){
         int row=y-68+book.count*23;
-        cut(x-102,row-10,204,21,ink);
+        if(save.threeD)solidPanel(x-102,row-9,204,18,ink,.7f);
+        else cut(x-102,row-10,204,21,ink);
         text("+ NEW PLAYER",x,row,1.2f,accent);
         hit(x,row,204,23,NewUser);
     }

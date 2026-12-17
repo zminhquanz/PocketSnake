@@ -72,14 +72,19 @@ void number(int n,float x,float y,float z=1,int c=white,float maxWidth=60,float 
     text(a+i,x,y,min(z,maxWidth/((15-i)*6-1)),c,c!=ink,opacity);
 }
 void hit(float x,float y,float w,float h,int a){hits[nHits++]={x,y,w,h,a};}
+void solidPanel(float x,float y,float w,float h,int color,float depth=1){
+    // Keep the projected solid within the space reserved by its hit rectangle.
+    quad(x-2,y-2,w+4,h+4,(w+4)/(h+4),h+4,-44,depth,color);
+}
 void frameBox(float x,float y,float w,float h,int bg,int rim){
+    if(save.threeD){solidPanel(x,y,w,h,bg);return;}
     cut(x-2,y-2,w+4,h+6,ink);cut(x,y,w,h+2,rim);cut(x+1,y+1,w-2,h-1,bg);
 }
 void button(int a,int x,int y,int w,int h,const char*label,bool primary=false,int sym=-1,float z=1.4f){
     int left=x-w/2,top=y-h/2;
     hit(x,y,w+3,h+4,a);
     frameBox(left,top,w,h,primary?accent:panel,primary?buttonShadow:edgeColor);
-    rect(left+3,top+1,w-6,1,white,primary?.75f:.22f);
+    if(!save.threeD)rect(left+3,top+1,w-6,1,white,primary?.75f:.22f);
     float textWidth=label?(length(label)*6-1)*z:0;
     if(label&&sym>=0){
         z=min(z,(w-26.f)/(length(label)*6-1));
@@ -98,9 +103,17 @@ void wallet(){
     frameBox(10,10,54,18,panel,edgeColor);
     currency(21,19,14);number(save.coins,45,19,save.coins>999?1:1.3f,gold,32);
 }
+void premiumBackground(int id,float x,float y,float w,float h){
+    quad(x,y,w,h,w/h,0,save.threeD?-43:-42,id*4096.f+timeMs*.001f,0xffffff);
+}
+void mapBackground(int id,float x,float y,float w,float h){
+    // Original display IDs remain distinct from the premium scenery IDs.
+    quad(x,y,w,h,w/h,0,-45,id*4096.f+(timeMs%4096000)*.001f,0xffffff);
+}
 void landscape(){
     int tile=themes[theme].tile,u=tile%2*512,v=tile/2*256;
     Vec origin=view.local(0,0);
+    if(theme>=7){premiumBackground(theme-7,origin.x,origin.y,1/view.sx,1/view.sy);return;}
     float h=max(1/view.sy,.5f/view.sx),w=h*2;
     quad(origin.x+(1/view.sx-w)/2,origin.y+(1/view.sy-h)/2,w,h,u,v,512,256,0xffffff);
     for(int i=0;i<44;i++){
@@ -390,7 +403,8 @@ void shop(){
     else if(themeShop())menu3d::preview(x,y+6);
     else{
         int tile=themes[theme].tile;
-        quad(x-56,y-21,112,54,(tile%2)*512,(tile/2)*256,512,256,0xffffff);
+        if(theme>=7)premiumBackground(theme-7,x-56,y-21,112,54);
+        else quad(x-56,y-21,112,54,(tile%2)*512,(tile/2)*256,512,256,0xffffff);
         for(int j=4;j>=0;j--){
             int a=x-7-j*7,b=y+16-int(wave(timeMs+j*170,1300)*5);
             cut(a-5,b-5,10,10,ink);cut(a-4,b-4,8,8,j%2?buttonShadow:accent);
@@ -407,7 +421,7 @@ void shop(){
     }
     bool maxed=power&&powerMaxed();
     bool selected=power?maxed:selectedItem()==choice;
-    bool lockedMap=(category==Maps||themeShop())&&!unlocked();
+    bool lockedMap=(category==Maps||(themeShop()&&!premiumTheme(choice)))&&!unlocked();
     if(lockedMap){
         int n=3*questsLeft(themeShop()?choice-1:choice)-quests::done();
         icon(36,x-67,y+56,15);
@@ -899,7 +913,8 @@ void paint(){
     if(screen==Missions){missions();return;}
     if(save.threeD){
         Vec p=view.local(0,0);
-        sceneTile(save.map,-31,p.x,p.y,1/view.sx,1/view.sy,1/(view.sx*12),1/(view.sy*12));
+        if(uiMap>=mapCount)premiumBackground(uiMap-mapCount,p.x,p.y,1/view.sx,1/view.sy);
+        else mapBackground(uiMap,p.x,p.y,1/view.sx,1/view.sy);
     }else shade(ink,.55f);
     if(save.mode)arenaView();else board();
     gameHud();

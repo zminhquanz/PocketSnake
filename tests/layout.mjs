@@ -37,16 +37,13 @@ function draw(width,height,left=0,top=0,right=0,bottom=0){
   assert(bg.x<=.0001&&bg.y<=.0001&&bg.x+bg.w>=.9999&&bg.y+bg.h>=.9999);
   if(!save[42])assert(Math.abs(bg.w*width-2*bg.h*height)<.01);
   else{
-    assert.equal(bg.sw,-31,'3D uses the procedural display background');
-    assert(Math.abs(bg.w*width/bg.u-bg.h*height/bg.v)<.01,'3D display aspect');
+    assert.equal(bg.sw,-45,'3D uses the selected map display in perspective');
+    assert(Math.abs(bg.w*width/(bg.h*height)-bg.u)<.01,'3D camera aspect');
   }
   if(save[42]&&[0,1,2,9,10,11,12,13,14].includes(g.state())){
-    // Procedural 3D menu grid fills the actual viewport, with square cells.
+    // The perspective background fills the viewport behind solid controls.
     assert(Math.abs(bg.w-1)<.0001&&Math.abs(bg.h-1)<.0001);
-    const xs=quads.filter(q=>q.h>=.999&&q.w<.01);
-    const ys=quads.filter(q=>q.w>=.999&&q.h<.01);
-    assert(xs.length>=2&&ys.length>=2);
-    assert(Math.abs((xs[1].x-xs[0].x)*width-(ys[1].y-ys[0].y)*height)<.01);
+    assert(quads.some(q=>q.sw===-44),'3D panels have solid geometry');
   }
   return quads;
 }

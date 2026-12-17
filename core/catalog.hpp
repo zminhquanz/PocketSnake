@@ -10,7 +10,10 @@ constexpr Theme themes[]={
     {"NEON CITY",240,4,16,0xff71d2,0xad329e,0x29134e,0x49cfef,0x37faff},
     {"SAKURA",360,5,17,0xffb8c7,0xd45083,0x572444,0xdf809d,0xff5363},
     {"AURORA",520,6,18,0x91edff,0x2d87cc,0x133456,0x57b5e4,0xffac47},
-    {"STAR VOYAGE",750,7,19,0xc9acff,0x8355eb,0x271c50,0x9788f8,0xffdf54}
+    {"STAR VOYAGE",750,7,19,0xc9acff,0x8355eb,0x271c50,0x9788f8,0xffdf54},
+    {"SUNSET DUNES",1200,-1,0,0xffd293,0x925743,0x33232c,0xa96e5b,0xffbe70},
+    {"CORAL DEPTHS",2200,-2,18,0x70ead8,0x226c7e,0x112c3c,0x408b9b,0x77e9ed},
+    {"EMBER PEAKS",3600,-3,16,0xffaf83,0x85423a,0x30202e,0xa86155,0xff8b58}
 };
 enum MapId {Meadow,Pillars,Fortress,Circuit,KoiGarden,IceFloes,LunarBase};
 struct MapStyle {
@@ -31,6 +34,9 @@ constexpr int mapCount=sizeof(maps)/sizeof(maps[0]);
 // Shared cosmetic unlocks. In 3D each board has a display
 // treatment of its own, including the snake, food and rim colors.
 struct DisplayStyle {const char *name;int snake,rim,side,food;};
+// REA LevelManager.InitLevels in the supplied APK: source IDs 0,1,7,11,9,3,8.
+// Assembly SHA256 b76c5051c737420751c340986f87bcc37a65390c9dc1a083b404d91ac8db322c.
+// Preserve this order for each display's menu background, board and saved theme.
 constexpr DisplayStyle displays[]={
     {"DARK AGES",    0xffed97,0xffdf9a,0x651725,0x94ff75},
     {"BLUE LED",     0x55fff1,0x18c8d6,0x075079,0xf4ff67},
@@ -51,16 +57,27 @@ constexpr UiPalette palettes[]={
     {0x03140e,0x0b3023,0x247653,0x125337,0x69ffa1,0x9ae6bb,0xeefff0},
     {0x131f13,0x273823,0x667c43,0x435729,0xcdec87,0xb5cd92,0xf2fadb},
     {0x072639,0x114254,0x55a6a9,0x174e58,0xff987a,0x97eee3,0xfff9e9},
-    {0x100d29,0x29204e,0x6950a3,0x47337d,0xc4a5ff,0x98eaff,0xf9f2ff}
+    {0x100d29,0x29204e,0x6950a3,0x47337d,0xc4a5ff,0x98eaff,0xf9f2ff},
+    {0x170f19,0x33232c,0xa96e5b,0x744638,0xffd293,0xc79780,0xfff0db},
+    {0x071921,0x112c3c,0x408b9b,0x185369,0x70ead8,0x86bbca,0xe5fff8},
+    {0x180f18,0x30202e,0xa86155,0x72382e,0xffaf83,0xc28e86,0xffeddf}
 };
-static_assert(sizeof(palettes)/sizeof(palettes[0])==mapCount);
+struct PremiumTheme {const char* name;int price;};
+constexpr PremiumTheme premiumThemes[]={
+    {"DUNE TEMPLE",1800},{"ABYSS GARDEN",3200},{"OBSIDIAN CITADEL",5200}
+};
+constexpr int premiumCount=sizeof(premiumThemes)/sizeof(premiumThemes[0]);
+static_assert(sizeof(palettes)/sizeof(palettes[0])==mapCount+premiumCount);
+bool premiumTheme(int id){return id>mapCount&&id<=mapCount+premiumCount;}
+int themeOwnershipBit(int id){return 1<<(16+id-mapCount-1);}
 // 0 follows the equipped board, 1..mapCount pin a UI without equipping it.
 int &theme3D();
-bool canUseTheme(int id,int mapsOwned){
+bool canUseTheme(int id,int mapsOwned,int themesOwned){
+    if(premiumTheme(id))return (themesOwned&themeOwnershipBit(id))!=0;
     return id==0||(id>0&&id<=mapCount&&(mapsOwned&(1<<(id-1))));
 }
 int themeMap(int id){return id?id-1:save.map;}
-const char *themeName(int id){return id?displays[id-1].name:"DEFAULT";}
+const char *themeName(int id){return premiumTheme(id)?premiumThemes[id-mapCount-1].name:id?displays[id-1].name:"DEFAULT";}
 const char *mapName(int i){return save.threeD?displays[i].name:maps[i].name;}
 struct Skin {const char *name; int price,color,shade;};
 constexpr Skin skins[]={
@@ -123,7 +140,7 @@ float magnetRange2(int lv){
     float r=pixels[lv-1]/32.f;
     return r*r;
 }
-int catalogSize(){return themeShop()?mapCount+1:category==Obstacles?layoutCount:category==Skins?skinCount+1:category==Powers?powerCount:category==Maps?mapCount:themeCount;}
+int catalogSize(){return themeShop()?mapCount+1+premiumCount:category==Obstacles?layoutCount:category==Skins?skinCount+1:category==Powers?powerCount:category==Maps?mapCount:themeCount;}
 // Paradise's old upgrade slot now buys the discount applied on revival.
 // The pickup itself always pays the full table for the paid rewind count.
 constexpr int discountCosts[]={500,1000,2000,5000,10000};
@@ -131,7 +148,7 @@ int discountPercent(){return strength(Paradise);}
 int powerCap(int id){return id==Paradise-1?maxLevel+1:id==HeadStart-1?2:maxLevel;}
 bool powerMaxed(){return level(choice)>=powerCap(choice);}
 int price(){
-    if(themeShop())return 0;
+    if(themeShop())return premiumTheme(choice)?premiumThemes[choice-mapCount-1].price:0;
     if(category==Skins&&choice==squareChoice)return 0;
     if(category==Obstacles)return challenges[choice].price;
     if(category==Powers){

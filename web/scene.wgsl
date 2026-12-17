@@ -21,6 +21,201 @@ fn glint(p:vec2f,t:f32)->f32{
 fn zig(t:f32)->f32{
     return 4.0*abs(fract(t)-.5)-1.0;
 }
+fn worldRemainder(a:f32,b:f32)->f32{return a-b*floor(a/b);}
+struct WorldHit {distance:f32,normal:vec3f,albedo:vec3f,}
+fn boxHit(ro:vec3f,rd:vec3f,center:vec3f,extent:vec3f)->vec4f{
+    var inv:vec3f=sign(rd)/max(abs(rd),vec3f(.00001));
+    var a:vec3f=(center-extent-ro)*inv;
+    var b:vec3f=(center+extent-ro)*inv;
+    var nearFace:vec3f=min(a,b);
+    var farFace:vec3f=max(a,b);
+    var entry:f32=max(nearFace.x,max(nearFace.y,nearFace.z));
+    var exit:f32=min(farFace.x,min(farFace.y,farFace.z));
+    if(entry<.001||entry>exit){return vec4f(10000,0,0,0);}
+    var n:vec3f=-sign(rd)*step(vec3f(entry-.0001),nearFace);
+    return vec4f(entry,normalize(n));
+}
+fn sphereHit(ro:vec3f,rd:vec3f,center:vec3f,radius:f32)->vec4f{
+    var p:vec3f=ro-center;
+    var b:f32=dot(p,rd);
+    var d:f32=b*b-dot(p,p)+radius*radius;
+    if(d<0.0){return vec4f(10000,0,0,0);}
+    var entry:f32=-b-sqrt(d);
+    if(entry<.001){return vec4f(10000,0,0,0);}
+    return vec4f(entry,normalize(ro+rd*entry-center));
+}
+fn worldHit(ro:vec3f,rd:vec3f,kind:f32,t:f32)->WorldHit{
+    var hit:WorldHit=WorldHit(10000.0,vec3f(0,1,0),vec3f(0));
+    for(var i:i32=0;i<12;i++){
+        var f:f32=f32(i);
+        var candidate:vec4f;
+        var material:vec3f;
+        if(kind<.5){
+            var center:vec3f=vec3f((worldRemainder(f,4.0)-1.5)*2.7,2.1,(floor(f/4.0)-.5)*5.2);
+            var extent:vec3f=vec3f(.35,2.1,.35);
+            if(i==8){center=vec3f(0,4.4,0);extent=vec3f(4.8,.35,3.0);}
+            if(i==9){center=vec3f(0,.18,0);extent=vec3f(5.2,.18,3.4);}
+            if(i==10){center=vec3f(-6,1.3,2);extent=vec3f(.6,1.3,.6);}
+            if(i==11){center=vec3f(6,.4,-1);extent=vec3f(1.0,.4,1.3);}
+            candidate=boxHit(ro,rd,center,extent);
+            material=vec3f(.66,.43,.27);
+        }else if(kind<1.5){
+            var group:f32=floor(f/3.0);
+            var level:f32=worldRemainder(f,3.0);
+            var center:vec3f=vec3f((group-1.5)*3.1+.22*sin(level*2.0+group),.5+level*.85,2.0*sin(group*2.0));
+            candidate=sphereHit(ro,rd,center,.8-level*.12);
+            candidate=vec4f(candidate.x,normalize(floor(candidate.yzw*5.0+.5)));
+            material=mix(vec3f(.21,.52,.47),vec3f(.81,.34,.32),worldRemainder(group,2.0));
+        }else{
+            var center:vec3f=vec3f((worldRemainder(f,4.0)-1.5)*3.0,2.2,(floor(f/4.0)-.5)*4.0);
+            var extent:vec3f=vec3f(.65,2.2,.65);
+            if(i==8){center=vec3f(0,1.2,-3);extent=vec3f(4.9,1.2,.35);}
+            if(i==9){center=vec3f(0,3.1,-3);extent=vec3f(5.0,.25,.55);}
+            if(i==10){center=vec3f(-6,.5,3);extent=vec3f(1.3,.5,1);}
+            if(i==11){center=vec3f(6,.8,1);extent=vec3f(1,.8,1.2);}
+            candidate=boxHit(ro,rd,center,extent);
+            material=vec3f(.22,.20,.25);
+        }
+        if(candidate.x<hit.distance){hit=WorldHit(candidate.x,candidate.yzw,material);}
+    }
+    return hit;
+}
+fn worldScene(uv:vec2f,tile:vec4f,color:vec4f)->vec4f{
+    var kind:f32=floor(tile.w/4096.0);
+    var t:f32=tile.w-kind*4096.0;
+    var angle:f32=.83+.07*sin(t*.10);
+    var ro:vec3f=vec3f(11.0*cos(angle),6.4,11.0*sin(angle));
+    var forward:vec3f=normalize(vec3f(0,1.3,0)-ro);
+    var right:vec3f=normalize(cross(forward,vec3f(0,1,0)));
+    var up:vec3f=cross(right,forward);
+    var screen:vec2f=(uv-.5)*vec2f(tile.x,-1.0);
+    var rd:vec3f=normalize(forward*1.18+right*screen.x+up*screen.y);
+    var hit:WorldHit=worldHit(ro,rd,kind,t);
+    var ground=vec3f(.105,.09,.13);
+    if(kind<.5){ground=vec3f(.40,.26,.18);}else if(kind<1.5){ground=vec3f(.055,.21,.23);}
+    var fog=vec3f(.23,.13,.18);
+    if(kind<.5){fog=vec3f(.53,.33,.27);}else if(kind<1.5){fog=vec3f(.04,.18,.25);}
+    var floorHit:bool=false;
+    if(rd.y<-.001){
+        var floorDistance:f32=-ro.y/rd.y;
+        if(floorDistance<hit.distance){
+            hit=WorldHit(floorDistance,vec3f(0,1,0),ground);
+            floorHit=true;
+        }
+    }
+    if(hit.distance>500.0){return vec4f(fog*(.65+.35*max(0.0,rd.y)),1);}
+    var p:vec3f=ro+rd*hit.distance;
+    var light:vec3f=normalize(vec3f(-.6,1.0,.5));
+    var diffuse:f32=max(0.0,dot(hit.normal,light));
+    var shadow=select(1.0,.30,worldHit(p+hit.normal*.025,light,kind,t).distance<100.0);
+    var detail:f32=fract(p.x*.6)*fract(p.z*.6);
+    var surface:vec3f=hit.albedo*(.34+diffuse*shadow*.86);
+    if(floorHit){surface*=.86+.14*detail;}
+    if(kind>1.5&&floorHit){
+        var river:f32=abs(p.x-4.0*sin(p.z*.24));
+        if(river<.24){surface=vec3f(1,.29,.055)*(.8+.2*sin(p.z*4.0-t));}
+    }
+    if(kind>.5&&kind<1.5){surface+=vec3f(.03,.10,.11)*pow(max(0.0,sin(p.x*3.0+p.z*2.0+t*.5)),8.0);}
+    surface*=mix(vec3f(1),color.rgb,.12);
+    var mist:f32=1.0-exp(-hit.distance*.025);
+    return vec4f(mix(surface,fog,mist),1);
+}
+fn solidControl(uv:vec2f,tile:vec4f,color:vec4f)->vec4f{
+    var aspect:f32=max(.2,tile.x);
+    var p:vec2f=(uv-.5)*vec2f(aspect*2.0,2.0);
+    let height=max(14.0,tile.y);
+    let depth=8.0/height*clamp(tile.w,.7,1.3);
+    var ray:vec3f=normalize(vec3f(-.8,1.0,-3.0));
+    var origin:vec3f=vec3f(p+vec2f(.8,-1.0),3);
+    var size:vec3f=vec3f(aspect-6.0/height,1.0-8.0/height,depth);
+    var hit:vec4f=boxHit(origin,ray,vec3f(0),size);
+    if(hit.x>500.0){
+        var shadow:vec4f=boxHit(origin-vec3f(.06,-.07,-.15),ray,vec3f(0),size);
+        return vec4f(0,0,0,select(0.0,.38,shadow.x<500.0));
+    }
+    var point:vec3f=origin+ray*hit.x;
+    var n:vec3f=hit.yzw;
+    if(n.z>.5){
+        var edge:vec2f=size.xy-abs(point.xy);
+        let bevel=2.4/height;
+        if(min(edge.x,edge.y)<bevel){
+            n=normalize(vec3f(sign(point.xy)*step(edge,vec2f(bevel))*.8,1));
+        }
+    }
+    var lighting:f32=.57+.67*max(0.0,dot(n,normalize(vec3f(-.4,-.6,1))));
+    var surface:vec3f=color.rgb*lighting;
+    var highlight:f32=pow(max(0.0,dot(reflect(-normalize(vec3f(-.4,-.6,1)),n),-ray)),20.0);
+    surface+=vec3f(.11)*highlight;
+    return vec4f(surface,color.a);
+}
+
+fn premiumScene(coord:vec2f,tile:vec4f)->vec4f{
+    let kind=floor(tile.w/4096.0);
+    let t=tile.w-kind*4096.0;
+    let p=floor(coord*vec2f(512,288))/vec2f(512,288);
+    let q=vec2f(p.x*tile.x,p.y);
+    var c:vec3f;
+    if(kind<.5){
+        c=mix(vec3f(.12,.09,.19),vec3f(.83,.39,.29),p.y);
+        let sun=(p-vec2f(.22,.30))*vec2f(tile.x,1);
+        if(length(sun)<.105){c=vec3f(1,.79,.48);}
+        for(var i=0;i<4;i++){
+            let f=f32(i);
+            let dune=.57+f*.105+.045*sin(q.x*(3.0+f)+f*1.9);
+            if(p.y>dune){c=mix(vec3f(.53,.24,.27),vec3f(.17,.11,.18),f/3.0);}
+            if(abs(p.y-dune)<.004){c+=vec3f(.12,.065,.025);}
+        }
+        let roof=.41+abs(p.x-.79)*1.1;
+        if(p.x>.65&&p.x<.93&&p.y>roof&&p.y<.70){c=vec3f(.24,.14,.20);}
+        if(p.x>.69&&p.x<.89&&p.y>.53&&p.y<.70){
+            c=vec3f(.12,.09,.15);
+            if(fract((p.x-.69)*30.0)<.28){c=vec3f(.69,.38,.29);}
+        }
+        if(p.x>.65&&p.x<.93&&abs(p.y-.7)<.012){c=vec3f(.63,.33,.27);}
+    }else if(kind<1.5){
+        c=mix(vec3f(.06,.29,.37),vec3f(.02,.055,.13),p.y);
+        let rays=pow(max(0.0,sin((p.x+p.y*.19)*23.0+.18*sin(t*.14))),12.0);
+        c+=vec3f(.07,.20,.20)*rays*(1.0-p.y)*.55;
+        for(var i=0;i<4;i++){
+            let f=f32(i);
+            let ridge=.69+.075*f+.035*sin(q.x*5.0+f*2.3);
+            if(p.y>ridge){c=mix(vec3f(.055,.27,.30),vec3f(.025,.095,.16),f/3.0);}
+        }
+        for(var i=0;i<12;i++){
+            let f=f32(i);
+            let side=f%2.0;
+            let x=select(.97-f*.009,.025+f*.012,side<.5);
+            let top=.65+.12*sin(f*2.7);
+            let stem=x+.012*sin(p.y*17.0+f);
+            if(p.y>top&&p.y<.98&&abs(p.x-stem)<.004+(.98-p.y)*.009){
+                c=mix(vec3f(.30,.47,.40),vec3f(.72,.35,.37),(f%3.0)/2.0);
+            }
+            let bubble=(p-vec2f(fract(f*.173+.07),fract(.9-f*.071-t*.007)))*vec2f(tile.x,1);
+            if(abs(length(bubble)-.005)<.0018){c=vec3f(.37,.69,.70);}
+        }
+    }else{
+        c=mix(vec3f(.075,.07,.13),vec3f(.40,.15,.18),p.y);
+        for(var i=0;i<4;i++){
+            let f=f32(i);
+            let mountain=.56+.095*f-.20*abs(sin(q.x*(2.1+f*.3)+f*1.2));
+            if(p.y>mountain){c=mix(vec3f(.30,.16,.21),vec3f(.075,.065,.11),f/3.0);}
+            if(abs(p.y-mountain)<.003){c+=vec3f(.12,.035,.01);}
+        }
+        let river=.13+.055*sin(p.y*13.0)+.035*sin(p.y*29.0);
+        if(p.y>.63&&abs(p.x-river)<(.012+.05*(p.y-.63))){
+            c=mix(vec3f(.87,.25,.10),vec3f(1,.64,.25),.5+.5*sin(p.y*80.0-t*.6));
+        }
+        let tower=abs(p.x-.82);
+        if(tower<.055&&p.y>.39&&p.y<.77){
+            c=vec3f(.075,.06,.11);
+            if(fract(p.y*29.0)<.09){c=vec3f(.32,.18,.22);}
+            if(tower<.008&&p.y>.48&&p.y<.56){c=vec3f(1,.43,.17);}
+        }
+        if(tower<.067&&p.y>.37&&p.y<.40&&fract(p.x*70.0)<.6){c=vec3f(.075,.06,.11);}
+    }
+    c*=.88+.12*(1.0-length(p-vec2f(.5)));
+    return vec4f(c,1);
+}
 
 // tile.xy is the quad span in cells. Overlay and pickup use straight alpha.
 fn rewindScene(uv:vec2f, tile:vec4f, color:vec4f)->vec4f{
@@ -182,6 +377,75 @@ fn rewindScene(uv:vec2f, tile:vec4f, color:vec4f)->vec4f{
         }
     }
     return vec4f(clamp(rgb,vec3f(0.0),vec3f(1.0)),1.0);
+}
+
+// The original display treatments share geometry, never a theme ID modulo.
+// LevelManager.InitLevels supplies the raster, grid, reflection and moon motifs.
+fn displayHit(ro:vec3f,rd:vec3f,level:f32)->WorldHit{
+    var nearest:vec4f=boxHit(ro,rd,vec3f(0,-.35,0),vec3f(7,.35,5.2));
+    var material:f32=0.0;
+    for(var i:i32=0;i<4;i++){
+        var side:f32=f32(i);
+        var center:vec3f=vec3f(0,.06,(side*2.0-1.0)*5.2);
+        var size:vec3f=vec3f(7.18,.17,.18);
+        if(i>1){center=vec3f((side*2.0-5.0)*7.0,.06,0);size=vec3f(.18,.17,5.2);}
+        var candidate:vec4f=boxHit(ro,rd,center,size);
+        if(candidate.x<nearest.x){nearest=candidate;material=1.0;}
+    }
+    if(level==6.0){
+        var moon:vec4f=sphereHit(ro,rd,vec3f(-5.2,2.0,-2.8),1.15);
+        if(moon.x<nearest.x){nearest=moon;material=2.0;}
+    }
+    return WorldHit(nearest.x,nearest.yzw,vec3f(material,0,0));
+}
+fn mapWorldScene(uv:vec2f,tile:vec4f)->vec4f{
+    var level:f32=floor(tile.w/4096.0);
+    var t:f32=tile.w-level*4096.0;
+    var ro:vec3f=vec3f(2.8+.18*sin(t*.09),8.8,11);
+    var forward:vec3f=normalize(vec3f(0,-.1,0)-ro);
+    var right:vec3f=normalize(cross(forward,vec3f(0,1,0)));
+    var up:vec3f=cross(right,forward);
+    var screen:vec2f=(uv-.5)*vec2f(tile.x,-1.0);
+    var rd:vec3f=normalize(forward*1.12+right*screen.x+up*screen.y);
+    var hit:WorldHit=displayHit(ro,rd,level);
+    var ground:bool=false;
+    if(rd.y<-.001){
+        var groundDistance:f32=(-1.0-ro.y)/rd.y;
+        if(groundDistance<hit.distance){hit=WorldHit(groundDistance,vec3f(0,1,0),vec3f(3,0,0));ground=true;}
+    }
+    var fog:vec3f=rewindScene(uv,vec4f(14,22,-31,tile.w),vec4f(1)).rgb;
+    if(hit.distance>500.0){return vec4f(fog,1);}
+    var p:vec3f=ro+rd*hit.distance;
+    var surfaceUv:vec2f=p.xz/vec2f(14,10.4)+.5;
+    var paint:vec3f=rewindScene(surfaceUv,vec4f(14,22,-30,tile.w),vec4f(1)).rgb;
+    if(hit.albedo.x==1.0||hit.normal.y<.5){
+        var rimUv:vec2f=vec2f(.5,.04);
+        if(level==5.0){rimUv.x=.2+.5*fract((p.x+p.z)*.14);}
+        paint=rewindScene(rimUv,vec4f(14,22,-32,tile.w),vec4f(1)).rgb;
+    }
+    if(ground){paint=fog*.60+vec3f(.006);}
+    var light:vec3f=normalize(vec3f(-.6,1.0,.5));
+    var normal:vec3f=hit.normal;
+    // Rounded diode faces catch the same light as the surrounding solid bezel.
+    if(level==1.0&&hit.albedo.x==0.0&&normal.y>.5){
+        var diode:vec2f=fract(surfaceUv*vec2f(42,66))-.5;
+        var bulb:f32=1.0-smoothstep(.15,.48,length(diode));
+        normal=normalize(vec3f(diode.x*bulb*.7,1,diode.y*bulb*.7));
+    }
+    var shadow:f32=1.0;
+    if(displayHit(p+hit.normal*.025,light,level).distance<100.0){shadow=.38;}
+    var diffuse:f32=max(0.0,dot(normal,light));
+    var surface:vec3f=paint*(.52+.60*diffuse*shadow);
+    if(level==2.0&&hit.albedo.x==0.0){
+        var reflection:f32=pow(max(0.0,dot(normal,normalize(light-rd))),28.0);
+        surface+=vec3f(.16,.12,.06)*reflection;
+    }
+    if(hit.albedo.x==2.0){
+        var craters:f32=.90+.10*sin(p.x*13.0)*sin(p.y*17.0)*sin(p.z*11.0);
+        surface=vec3f(.83,.81,.96)*craters*(.13+.87*diffuse*shadow);
+    }
+    var mist:f32=1.0-exp(-hit.distance*.018);
+    return vec4f(mix(surface,fog,mist),1);
 }
 
 fn course(key:f32)->vec2f {
@@ -527,6 +791,14 @@ fn rippleOffset(p:vec2f,amount:f32)->vec2f{
         pixel=snakeHead(uv,tile,input.color);
     } else if(tile.z==-38.0||tile.z==-40.0){
         pixel=snakeLink(uv,tile,input.color);
+    } else if(tile.z==-45.0){
+        pixel=mapWorldScene(uv,tile);
+    } else if(tile.z==-43.0){
+        pixel=worldScene(uv,tile,input.color);
+    } else if(tile.z==-44.0){
+        pixel=solidControl(uv,tile,input.color);
+    } else if(tile.z==-42.0){
+        pixel=premiumScene(uv,tile);
     } else if(tile.z<=-30.0){
         pixel=rewindScene(uv,tile,input.color);
     } else if(tile.z==-26.0){

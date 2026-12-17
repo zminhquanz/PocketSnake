@@ -15,8 +15,11 @@ Game rắn săn mồi cho Web, Windows và Android. Cả ba phiên bản dùng c
 - Trong **Options → Arena**, chọn **Low** (100 bot), **Medium** (500), **High** (1.000) hoặc **Auto**. Auto đo thời gian xử lý CPU và điều chỉnh số bot từng bước trong trận, có thể chọn mọi số lượng từ 100 đến 1.000. Lựa chọn được lưu trên thiết bị và áp dụng khi bắt đầu trận.
 - Dùng **WASD**, phím mũi tên hoặc thao tác chạm để di chuyển. Nhấn **Space** để tua khi được đề nghị hoặc tăng tốc trong Arena. Nhấn **Esc** để tạm dừng.
 - Mở **Achievements** bằng nút cúp cạnh Settings để xem kỷ lục hai chế độ và 12 mục tiêu từ Easy đến Hard. Mỗi loại thành tích có biểu tượng cúp riêng. Mở **Quests** bằng nút cuộn giấy.
+- **Shop → Themes** có background mới. Bản 2D gồm Sunset Dunes (1.200), Coral Depths (2.200), Ember Peaks (3.600 mồi). Bản 3D gồm Dune Temple (1.800), Abyss Garden (3.200), Obsidian Citadel (5.200 mồi), có vật thể, phối cảnh và bóng đổ. Khi chọn 3D, các nút và popup cũng có độ dày, cạnh vát và ánh sáng. Mua một lần theo hồ sơ bằng mồi thu hoạch trong Rewind.
 
 Mỗi thiết bị hỗ trợ tối đa sáu hồ sơ. Web lưu tiến trình trong `localStorage` theo địa chỉ và hồ sơ trình duyệt. Windows lưu ở `%APPDATA%\PocketSnake\PocketSnake\profile.bin` và Android lưu `profile.bin` trong vùng dữ liệu ứng dụng.
+
+Ở góc nhìn 3D, chọn **Shop → Themes → Default** để nền và màu giao diện tự đi theo map đang chọn. Bảy theme gốc có chất liệu LED, phosphor, vector, LCD, Gameboy và Star Dust riêng.
 
 ## Build và kiểm tra
 

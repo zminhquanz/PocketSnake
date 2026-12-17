@@ -56,7 +56,7 @@ bool valid(const Player &p){
 void activate(int id){
     book.active=id;save=current().data;
     prepare(int(seed));
-    if(!canUseTheme(theme3D(),save.maps))theme3D()=0;
+    if(!canUseTheme(theme3D(),save.maps,save.themes))theme3D()=0;
     sessionScore=eaten=bonus=shake=boost=toast=held=remainder=reward=0;
     freeRewind=false;
     current().data=save;
@@ -165,7 +165,7 @@ API(loadPlayers) int loadPlayers(int n,int bytes){
            book.active<0||book.active>=book.count)return 0;
         for(int i=0;i<book.count;i++)if(!valid(book.entries[i]))return 0;
         for(int i=0;i<book.count;i++){
-            if(bytes<themeBookSize||!canUseTheme(book.uiThemes[i],book.entries[i].data.maps))
+            if(bytes<themeBookSize||!canUseTheme(book.uiThemes[i],book.entries[i].data.maps,book.entries[i].data.themes))
                 book.uiThemes[i]=0;
             if(bytes<appearanceBookSize)book.looks[i]={};
             book.trails[i]=bytes>=trailBookSize?clamp(book.trails[i],0,1000000):0;

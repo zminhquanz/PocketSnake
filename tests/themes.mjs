@@ -43,7 +43,8 @@ for(const tab of [0,1]){
     g.key(5);assert.equal(save[1],before[1]-prices[tab][i]);
   }
   assert.equal(save[4+tab],127);
-  g.key(2);g.key(5);assert.equal(save[6+tab],0);
+  for(let i=0;i<(tab?1:4);i++)g.key(2);
+  g.key(5);assert.equal(save[6+tab],0);
   g.key(6);
 }
 

@@ -36,7 +36,10 @@ test('Default follows all seven maps, including the menu and HUD, independent of
       g.p[9]=mode;
       for(const enter of [[],[33],[11],[9]]){
         g.keys(...enter);
-        const original=g.draw();g.p[6]=(g.p[6]+1)%7;
+        const original=g.draw();
+        assert.equal(original[0][6],-45,'original maps use their display scene');
+        assert.equal(Math.floor(original[0][7]/4096),i,'menu, preview, popup and game keep the exact map ID');
+        g.p[6]=(g.p[6]+1)%7;
         assert.deepEqual(g.draw(),original,'3D leaked 2D artwork');
         if(g.state()===3)g.keys(6,21);else if(g.state())g.keys(6);
       }
@@ -60,7 +63,7 @@ test('Shop previews are free and temporary, locked themes follow the matching qu
 });
 test('Options has no theme selector and preserves the Shop selection',()=>{
   const g=game();g.p[4]=9;g.p[6]=3;g.p[5]=65;
-  g.keys(11,4,5,6);assert.equal(g.state(28),7);const c=ring(g);
+  g.keys(11,4,4,4,4,5,6);assert.equal(g.state(28),7);const c=ring(g);
   g.keys(33,81,82,6);assert.equal(g.state(28),7);
   g.keys(11,30,4,5,6);assert.equal(g.p[7],6);
   g.keys(11,30,2,5,6);assert.equal(g.p[7],0);assert.equal(ring(g),c);
@@ -72,7 +75,7 @@ test('Options has no theme selector and preserves the Shop selection',()=>{
   assert.equal(g.state(28),7);assert.equal(g.state(5),pos);assert.deepEqual(board(),before);
 });
 test('Choice follows profile, survives reload and deletion, migrates 1.18 and rejects corrupt data',()=>{
-  const g=game();g.p[5]=127;g.keys(33,79,79,6,11,4,5,6);
+  const g=game();g.p[5]=127;g.keys(33,79,79,6,11,4,4,4,4,5,6);
   assert.equal(g.state(28),7);
   const old=g.bytes().slice(0,1288);g.keys(62,63,165,5);
   assert.equal(g.state(28),0);
