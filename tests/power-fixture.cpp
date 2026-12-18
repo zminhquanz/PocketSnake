@@ -13,7 +13,9 @@ API(probe) int probe(int i){
     using namespace grid;
     int present=0;
     for(int p:pickup)present+=p>=0;
-    int values[]={present,pathLength,pathStep,pathTime,magnet,rateBonus,interval(),targetLength};
+    int values[]={present,pathLength,pathStep,pathTime,magnet,rateBonus,interval(),targetLength,
+        trailHistory().created,trailHistory().last,trailHistory().won,attempts,trailReward,trailAge,
+        trailFade,trailFadeLength,trailFadeStep};
     return values[i];
 }
 API(cell) int cell(int i){return grid::path[i];}
@@ -22,6 +24,14 @@ API(stepCell) void stepCell(int d){grid::advance(d);}
 
 API(layout) void layout(int id,int finished){
     challenge().active=id;grid::finishedTrails()=finished;
+    grid::trailHistory()={finished,clamp(finished-1,0,3),1};
+}
+API(history) void history(int created,int last,int won){
+    grid::trailHistory()={created,last,won};
+}
+API(approach) void approach(int offset,int direction){
+    using namespace grid;
+    size=1;body[0]=path[0]+offset;dir=direction;advance(direction);
 }
 API(isWall) int isWall(int p){return grid::wall(p%grid::cols,p/grid::cols);}
 API(moveToEntry) void moveToEntry(){

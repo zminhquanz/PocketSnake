@@ -33,11 +33,16 @@ enum Action {Up=1,Right,Down,Left,Enter,Back,Special,Sound,Start,Mode,Store,Guid
     Classic,Smooth,ShowThemes,ShowMaps,ShowPowers,SongList,OpenOptions,ShowSkins,
     MusicSwitch,SfxSwitch,MusicVolume,SfxVolume,View2D,View3D,PickTrack,UseGL=60,UseGPU,
     OpenPlayers,NewUser,EditUser,DeleteUser,ConfirmDelete,EraseChar,ShowObstacles,PickUser=70,PrevOrientation=78,NextOrientation,PayRewind,PrevTheme,NextTheme,ShowCredits,ShowAchievements,
-    AchievementEasy,AchievementMedium,AchievementHard,OpenArenaSettings,PopulationAuto,PopulationLow,PopulationMedium,PopulationHigh,ViewLowPoly=99,NameChar=100};
+    AchievementEasy,AchievementMedium,AchievementHard,OpenArenaSettings,PopulationAuto,PopulationLow,PopulationMedium,PopulationHigh,OpenTouch,PickSwipe,PickPad,PickTap,ViewLowPoly=99,NameChar=100};
 enum ViewMode {FlatView,DepthView,LowPolyView};
-constexpr char gameVersion[]="1.22.0";
+constexpr char gameVersion[]="1.23.0";
 constexpr int achievementTierCount=AchievementHard-AchievementEasy+1;
 int achievementTier;
+enum TouchMode {Swipe,Pad,Tap};
+int &touchMode();
+bool androidInput;
+API(touchPlatform) void touchPlatform(int android){androidInput=android!=0;}
+int controlMode(){return !androidInput&&touchMode()==Pad?Swipe:touchMode();}
 int &populationMode();
 enum Item {Plain,Magnet,Double,Slow,MultiPoint,HeadStart,Mystery,Trail,SuperSize,Bomb,Paradise,Pollen,Helmet,Plasma};
 constexpr int powerCount=Plasma;
@@ -276,6 +281,7 @@ API(state) int state(int k){
         case 30:return populationMode();
         case 31:return arena::players-1;
         case 32:return int(arena::zoom*1000);
+        case 33:return touchMode();
         default:return screen;
     }
 }
@@ -286,7 +292,7 @@ void action(int a){
     if(a==OpenOptions&&(screen==Home||screen==Ready||screen==Playing||screen==Pause)){
         options::open();return;
     }
-    if(a==PauseGame){if(screen==Playing||screen==Ready)screen=Pause;held=boost=0;return;}
+    if(a==PauseGame){steering=false;if(screen==Playing||screen==Ready)screen=Pause;held=boost=0;return;}
     if(screen==Standings){
         if(a==Left||a==Prev)arena::page=(arena::page+arena::pages-1)%arena::pages;
         if(a==Right||a==Next)arena::page=(arena::page+1)%arena::pages;
@@ -386,7 +392,9 @@ API(key) void key(int a){
     else if(a>=-4&&a<0)held&=~(1<<(-a));
 }
 Vec touchOrigin;
+#include "touch.hpp"
 API(pointer) void pointer(int type,float x,float y){
+    if(type==3){steering=false;boost=options::drag=0;return;}
     if(!view.sx||!view.sy)return;
     Vec p=view.local(x,y);
     if(screen==Options&&type&&options::drag){
@@ -419,10 +427,7 @@ API(pointer) void pointer(int type,float x,float y){
             if(type==0)delta=p-Vec{float(CX),float(CY)};
             if(save.viewMode)delta.y/=pitchCos;
             if(delta.len2()>12){arena::aim=delta.unit();screen=Playing;}
-        }else if(delta.len2()>64){
-            grid::turn(absf(delta.x)>absf(delta.y)?(delta.x>0?Right:Left):(delta.y>0?Down:Up));
-            touchOrigin=p;screen=Playing;
-        }else if(type==2&&(p-touchOrigin).len2()<64&&screen==Ready)screen=Playing;
+        }else touch::input(type,p);
     }
     if(type==2){boost=0;steering=false;}
 }
@@ -438,6 +443,7 @@ API(frame) int frame(int dt,int width,int height){
         s.pos=s.pos+s.velocity*(dt*speed);
         s.age-=dt;
     }
+    if(!save.mode&&(screen==Ready||screen==Playing))grid::gift::update(dt);
     if(screen==Reversing)grid::back(dt);
     else if(screen==Playing){
         if(save.mode){

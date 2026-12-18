@@ -150,6 +150,7 @@ async function start(){
   const [module,data]=await Promise.all([fetchAsset('game.wasm',true),fetchAsset('atlas.bin',true)]);
   const {instance:{exports:g}}=await WebAssembly.instantiate(module);
   const atlas=new Uint8Array(data);
+  g.touchPlatform?.(navigator.userAgentData?.platform==='Android'||/Android/i.test(navigator.userAgent)?1:0);
   const save=new Uint8Array(g.memory.buffer,g.playersData(),g.playersSize());
   const storageKey='pocket-snake-v1';
   const prior=new Uint8Array(save.length);
@@ -210,7 +211,8 @@ async function start(){
     if(document.hidden){g.key(20);persist(true);}
   };
   function pointer(e){
-    let type=e.type==='pointerdown'?0:e.type==='pointermove'?1:2;
+    if(e.isPrimary===false&&!g.state(7))return;
+    const type=e.type==='pointerdown'?0:e.type==='pointermove'?1:e.type==='pointercancel'?3:2;
     if(!type)canvas.setPointerCapture(e.pointerId);
     if(type===1&&!canvas.hasPointerCapture(e.pointerId))return;
     const bounds=canvas.getBoundingClientRect();

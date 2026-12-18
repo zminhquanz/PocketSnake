@@ -1,4 +1,4 @@
-package org.pocketsnake.game;
+package com.quanvu.pocketsnake;
 
 import android.content.pm.ActivityInfo;
 import android.os.Build;

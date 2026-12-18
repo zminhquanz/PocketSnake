@@ -54,7 +54,7 @@ void shade(int c,float a){
     rect(p.x,p.y,1/view.sx,1/view.sy,c,a);
 }
 void glow(float x,float y,float r,int c,float a){quad(x-r,y-r,2*r,2*r,0,0,-2,0,c,a);}
-void ball(float x,float y,float r,int c){quad(x-r,y-r,2*r,2*r,0,0,-3,0,c);}
+void ball(float x,float y,float r,int c,float alpha=1){quad(x-r,y-r,2*r,2*r,0,0,-3,0,c,alpha);}
 void cut(float x,float y,float w,float h,int c){
     if(isLowPoly())lowpoly::bevel(x,y,w,h,c);
     else{rect(x+2,y,w-4,h,c);rect(x,y+2,w,h-4,c);}
@@ -552,15 +552,89 @@ void multiplier(int value,float x,float y,float scale,int color,float opacity=1,
     quad(x+3*digits*scale-side/2,y-side/2,side,side,832,256,32,32,
          color==ink?ink:0xffffff,opacity);
 }
+// Use the same screen coordinates for touch tests and the translucent pad.
+Vec touchHead;
+constexpr float padRadius=16;
+bool padLayout(){return !save.mode&&controlMode()==Pad;}
+Vec padCenter(int d){
+    Vec center=W>H?Vec{float(W-64),float(CY)}:Vec{float(CX),H-34-3*padRadius};
+    return center+Vec{2*padRadius*dx[d],2*padRadius*dy[d]};
+}
+void directionPad(){
+    // SnakeController.Draw uses the same white sprite at alpha .2 on all
+    // four directions. Keep the center transparent so the board stays visible.
+    constexpr float radius=padRadius,rim=3;
+    for(int d=Up;d<=Left;d++){
+        Vec p=padCenter(d);
+        for(int row=-int(radius);row<int(radius);row++){
+            float y=row+.5f;
+            float outer=root(max(0.f,radius*radius-y*y));
+            float inner=root(max(0.f,(radius-rim)*(radius-rim)-y*y));
+            rect(p.x-outer,p.y+row,outer-inner,1,0xffffff,.2f);
+            rect(p.x+inner,p.y+row,outer-inner,1,0xffffff,.2f);
+        }
+        // Chevron strokes have rounded ends, matching the directional guide.
+        Vec forward={float(dx[d]),float(dy[d])},side={-forward.y,forward.x};
+        for(int row=-4;row<=5;row++){
+            int first=-7;
+            for(int col=-6;col<=7;col++){
+                float x=absf(col+.5f),y=row+.5f;
+                float t=clamp((x-y+3)/8.f,0.f,1.f);
+                float a=x-4*t,b=y-(3-4*t);
+                bool inside=col<7&&a*a+b*b<=1.7f*1.7f;
+                if(inside){if(first==-7)first=col;continue;}
+                if(first==-7)continue;
+                Vec center=p+forward*(row+.5f)+side*((first+col)*.5f);
+                float span=col-first;
+                float w=dx[d]?1.f:span,h=dx[d]?span:1.f;
+                rect(center.x-w*.5f,center.y-h*.5f,w,h,0xffffff,.2f);
+                first=-7;
+            }
+        }
+    }
+}
+void drawTrail(float x,float y,float d){
+    using namespace grid;
+    int n=pathLength?pathLength:trailFadeLength;
+    if(!n||(!pathLength&&!trailFade))return;
+    int step=pathLength?pathStep:trailFadeStep;
+    float alpha=pathLength?1.f:trailFade/2000.f;
+    // Reveal one half-cell at a time. Keep completed dots lit behind the snake.
+    int last=min(2*n-2,max(step*2,trailAge*(2*n-1)/3000));
+    for(int i=0;i<=last;i++){
+        Vec pt=screenCell(path[i/2]);
+        if(i%2)pt=(pt+screenCell(path[i/2+1]))*.5f;
+        float a=x+pt.x*d,b=y+pt.y*d;
+        if(!i&&!step&&pathLength){
+            float pulse=1.f-.65f*((20000-pathTime)%1000)/1000.f;
+            glow(a,b,1.2f*d,gold,.7f*pulse);
+            ball(a,b,d*.34f,white,pulse);
+            Vec axis=screenCell(path[1])-pt;
+            Vec side={-axis.y,axis.x};
+            for(int k=-2;k<=2;k++){
+                Vec tip=axis*((1-absf(k))*.075f*d)+side*(k*.07f*d);
+                rect(a+tip.x-.05f*d,b+tip.y-.05f*d,d*.10f,d*.10f,ink);
+            }
+        }else{
+            bool lit=i<=2*(step-1);
+            ball(a,b,d*(i%2?.095f:.19f),lit?white:gold,alpha*(lit?1.f:.62f));
+        }
+    }
+}
 void board(){
     using namespace grid;
     projecting=save.viewMode;
     int nx=portrait()?rows:cols,ny=portrait()?cols:rows;
     float rim=projecting?1.f:0.f;
-    float d=min((W-16)/(nx+2*rim),(H-76)/(ny+2*rim));
-    if(isLowPoly())d=min((W-6)/(nx+3.1f+ny*lowpoly::boardSkew),(H-75)/(ny*pitchCos+3.9f));
-    float x=CX-nx*d/2,y=CY-ny*d/2;
+    bool sidePad=padLayout()&&W>H,bottomPad=padLayout()&&!sidePad;
+    float width=W-(sidePad?128:0),height=H-(bottomPad?128:0);
+    float d=min((width-16)/(nx+2*rim),(height-76)/(ny+2*rim));
+    if(isLowPoly())d=min((width-6)/(nx+3.1f+ny*lowpoly::boardSkew),(height-75)/(ny*pitchCos+3.9f));
+    float x=CX-(sidePad?64:0)-nx*d/2,y=CY-(bottomPad?64:0)-ny*d/2;
     if(isLowPoly()){
+        // The projection shears around viewport CY. Compensate for moving
+        // the board upward so its projected center stays inside the play area.
+        if(bottomPad)x-=64*lowpoly::boardSkew;
         lowpoly::boardBase(x,y,d,nx,ny);
     }else if(projecting){
         // The 14 by 22 grid includes the outer ring of blocked cells.
@@ -592,27 +666,7 @@ void board(){
         }
     }
     x+=d*.5f;y+=d*.5f;
-    for(int i=pathStep;i<pathLength;i++){
-        Vec pt=screenCell(path[i]);float a=x+pt.x*d,b=y+pt.y*d;
-        if(i>max(pathStep+1,trailAge*pathLength/3000))break;
-        if(i+1<pathLength){
-            Vec next=screenCell(path[i+1]);
-            float cx=x+(pt.x+next.x)*d*.5f,cy=y+(pt.y+next.y)*d*.5f;
-            ball(cx,cy,d*.095f,gold);
-        }
-        ball(a,b,d*(i==pathStep?.34f:.19f),i==pathStep?white:gold);
-        if(i==pathStep){
-            glow(a,b,1.2f*d,gold,.7f);
-            if(i+1<pathLength){
-                Vec axis=screenCell(path[i+1])-pt;
-                Vec side={-axis.y,axis.x};
-                for(int k=-2;k<=2;k++){
-                    Vec tip=axis*((1-absf(k))*.075f*d)+side*(k*.07f*d);
-                    rect(a+tip.x-.05f*d,b+tip.y-.05f*d,d*.10f,d*.10f,ink);
-                }
-            }
-        }
-    }
+    drawTrail(x,y,d);
     for(int j=0;j<slots;j++)if(pickup[j]>=0){
         Vec pt=screenCell(pickup[j]);
         fruit(kind[j],x+pt.x*d,y+pt.y*d,d,pickupOpacity(j));
@@ -650,6 +704,7 @@ void board(){
         if(isLowPoly())hx-=(hy-CY)*lowpoly::boardSkew;
         hy=screenY(hy);projecting=false;
     }
+    touchHead={hx,hy};
     if(save.viewMode){
         if(shake)vfx::crashWaves(hx,hy,d,shake);
         for(auto &p:indicators)if(p.remaining>0){
@@ -709,6 +764,10 @@ void board(){
         cut(CX+50,ty-7,52,14,ink);
         icon(27,CX+58,ty,11);number(pathStep,CX+71,ty,1,white);
         text("/",CX+81,ty,1,lavender);number(pathLength,CX+92,ty,1,gold);
+    }
+    if(screen==Ready&&controlMode()==Tap){
+        button(Enter,CX,H-17,90,20,"STRAIGHT",true,-1,1.2f);
+        return;
     }
     if(isLowPoly()&&screen==Ready)return;
     cut(CX-45,H-26,90,18,ink);
@@ -943,6 +1002,7 @@ void gameHud(){
     button(PauseGame,W-18,15,20,18,nullptr,false,10);
     button(OpenOptions,W-44,15,20,18,nullptr,false,35);
 }
+#include "gift_view.hpp"
 void paint(){
     paintedScreen=screen;paintedMode=save.mode;
     count=nHits=0;selectPalette();
@@ -964,6 +1024,7 @@ void paint(){
     else shade(ink,.55f);
     if(save.mode)arenaView();else board();
     gameHud();
+    if(!save.mode&&controlMode()==Pad&&(screen==Ready||screen==Playing))directionPad();
     if(bonus){
         cut(CX-60,29,120,unlockedMap>=0?30:16,ink);
         icon(3,CX-49,37,12);text("QUEST +",CX-12,37,1,gold);number(reward,CX+18,37,1,gold);
@@ -974,10 +1035,27 @@ void paint(){
             text(mapName(unlockedMap),CX+22,51,1,accent);
         }
     }
-    if(screen==Ready||screen==Reversing){
-        int promptY=isLowPoly()&&!save.mode&&screen==Ready?H-17:CY+35;
-        cut(CX-89,promptY-11,178,23,ink);
-        text(screen==Reversing?"REWINDING...":save.mode?"DRAG OR ARROWS TO STEER":"SWIPE OR ARROWS TO MOVE",CX,promptY,1.15f,accent);
+    bool showingGift=!save.mode&&(screen==Ready||screen==Playing)&&grid::gift::age<grid::gift::end;
+    if(showingGift)giftView::draw();
+    if((screen==Ready&&!showingGift)||screen==Reversing){
+        int promptY=isLowPoly()&&!save.mode&&screen==Ready&&controlMode()==Swipe?H-17:CY+35;
+        if(!save.mode&&controlMode()==Pad&&screen==Ready)promptY=CY-37;
+        if(!save.mode&&screen==Ready&&absf(touchHead.y-promptY)<24)
+            promptY=touchHead.y>CY?CY-37:CY+35;
+        const char *prompt=controlMode()==Pad?"PRESS A D-PAD ARROW":
+            controlMode()==Tap?"TAP EITHER SIDE OF HEAD":"SWIPE OR ARROWS TO MOVE";
+        int promptX=CX,promptWidth=178;
+        if(padLayout()&&screen==Ready){
+            bool side=W>H;
+            promptX-=side?64:0;
+            promptY=CY-(side?0:64);
+            if(absf(touchHead.y-promptY)<24)promptY+=touchHead.y>promptY?-28:28;
+            promptY=clamp(promptY,52,H-50-(side?0:128));
+            promptWidth=min(178,(side?W-128:W)-20);
+        }
+        cut(promptX-promptWidth*.5f,promptY-11,promptWidth,23,ink);
+        text(screen==Reversing?"REWINDING...":save.mode?"DRAG OR ARROWS TO STEER":prompt,
+             promptX,promptY,min(1.15f,(promptWidth-8.f)/(length(prompt)*6-1)),accent);
     }
     if(showingImpact()){nHits=0;return;}
     if(screen==Pause||screen==Dead||screen==Won){nHits=0;overlay();}

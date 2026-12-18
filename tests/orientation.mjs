@@ -40,8 +40,8 @@ for(const dim of [0,1]){
   keys(7);g.frame(60,1120,700);assert.equal(g.state(5),hit-1);
 }
 const data=new Uint8Array(g.memory.buffer,g.playersData(),g.playersSize()).slice();
-assert.equal(data.length,1316);
-for(const bytes of [1284,1288,1312,1316]){
+assert.equal(data.length,1392);
+for(const bytes of [1284,1288,1312,1316,data.length]){
   const h=create();
   const buf=new Uint8Array(h.memory.buffer,h.playersData(),bytes);
   buf.set(data.slice(0,bytes));buf[1260]=4;

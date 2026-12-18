@@ -8,6 +8,10 @@ function start(seed=124,lv=1){
  g.key(9);g.key(2);
  return {...g,p};
 }
+function tickReady(g,ms){
+ for(;ms>0;ms-=100)g.frame(Math.min(ms,100),1120,700);
+ assert.equal(g.state(),3);
+}
 function revive(g,moves){
  g.p[1]=5;g.crashAfter(moves);
  for(let i=0;i<13;i++)g.frame(100,1120,700);
@@ -31,6 +35,7 @@ check('Mystery pays next Rewind only, without magnet or timed double',()=>{
   assert.equal(g.p[37],1);
   g.p[9]=1;g.init(seed);g.key(9);assert.equal(g.p[37],1);
   g.p[9]=0;g.init(seed);g.key(9);
+  assert.equal(g.p[37],1);tickReady(g,2600);
   assert.equal(g.p[37],0);assert.equal(g.probe(4)+g.probe(5),0);
   const cash=g.p[1],score=g.state(1);
   if(score){assert([150,200,250,300,350,400,500].includes(score));seen.add('score')}
@@ -41,9 +46,100 @@ check('Mystery pays next Rewind only, without magnet or timed double',()=>{
    if(g.state(1)>1)seen.add('score bonus');
    else {assert(g.p[1]>1);seen.add('fruit bonus')}
   }
-  g.init(seed);g.key(9);assert.equal(g.state(1),0);assert.equal(g.state(4),0);
+  const wallet=g.p[1];
+  g.init(seed);g.key(9);tickReady(g,2600);
+  assert.equal(g.p[1],wallet);assert.equal(g.state(1),0);assert.equal(g.state(4),0);
  }
  assert.equal(seen.size,5);
+});
+function trail(g){g.place(7);g.stepCell(2)}
+function fittedRoute(g){
+ // Three routes have 44 cells, with different base rewards.
+ const index=['7/5','20/10','27/6','44/11','44/10','44/12','60/8','49/18']
+  .indexOf(g.probe(1)+'/'+g.probe(12));
+ assert(index>=0,'unexpected route '+g.probe(1)+'/'+g.probe(12));
+ return index;
+}
+check('Trail windows follow wins and losses, preserving the previous index every tenth creation',()=>{
+ for(const [created,last,won,expected] of [
+  [4,3,1,[4,5,6]],[7,7,1,[5,6,7]],[8,7,0,[4,5,6]],[10,2,0,[1,2,3]],
+  [19,2,0,[4,5,6,7]]
+ ]){
+  const seen=new Set();
+  for(let i=1;i<=48;i++){
+   const g=start(i);g.layout(0,4);g.history(created,last,won);trail(g);
+   const index=fittedRoute(g);seen.add(index);
+   assert.equal(g.probe(8),created+1);
+   assert.equal(g.probe(9),created===19?last:index);
+  }
+  assert.deepEqual([...seen].sort(),expected);
+ }
+});
+check('Intro follows completions even on creation ten, and walls record the fitted route',()=>{
+ for(let done=0;done<4;done++){
+  const g=start();g.layout(0,done);g.history(9,7,0);trail(g);
+  assert.equal(fittedRoute(g),done);assert.equal(g.probe(9),done);
+ }
+ let fallback=false;
+ for(let id=1;id<=6;id++)for(let seed=1;seed<=12;seed++){
+  const g=start(seed);g.layout(id,4);g.history(6,7,1);trail(g);
+  const index=fittedRoute(g);fallback ||= index<5;
+  assert.equal(g.probe(9),index);
+ }
+ assert(fallback);
+});
+check('Abandoning an unfinished Trail does not keep the previous win',()=>{
+ const g=start();g.layout(0,4);trail(g);
+ g.crashAfter(20);g.key(18);
+ assert.equal(g.probe(1),0);
+ assert.equal(g.probe(10),0,'no success until completion');
+ const bytes=new Uint8Array(g.memory.buffer,g.playersData(),g.playersSize()).slice();
+ const h=start();
+ new Uint8Array(h.memory.buffer,h.playersData(),bytes.length).set(bytes);
+ assert.equal(h.loadPlayers(23,bytes.length),1);
+ for(const i of [8,9,10])assert.equal(h.probe(i),g.probe(i));
+});
+check('Trail arrow repeats each second until the exact entry deadline',()=>{
+ const g=start();trail(g);
+ function arrows(){let n=0;for(let id;(id=g.sound());)n+=id===32;return n}
+ assert.equal(arrows(),1);
+ for(let i=1;i<20;i++){
+  g.waitItems(999);assert.equal(arrows(),0);
+  g.waitItems(1);assert.equal(arrows(),1);
+ }
+ assert.equal(g.probe(13),3000);
+ g.waitItems(999);assert.equal(g.probe(1),7);
+ g.waitItems(1);assert.equal(arrows(),0);assert.equal(g.probe(1),0);
+ assert.equal(g.probe(10),0);assert.equal(g.probe(11),4);
+});
+check('Trail accepts perpendicular entry, skips a forced U-turn and charges one deviation',()=>{
+ const g=start();trail(g);
+ g.approach(1,4);assert.equal(g.probe(2),0);assert.equal(g.probe(3),20000);
+ g.approach(-20,3);assert.equal(g.probe(2),1);
+ g.waitItems(25000);assert.equal(g.probe(2),1);
+ g.stepCell(3);g.stepCell(3);assert.equal(g.probe(11),4);assert.equal(g.probe(10),0);
+});
+check('Trail retains progress for a two-second fade and clears it on restart',()=>{
+ const fade=g=>[14,15,16].map(i=>g.probe(i));
+ for(const end of ['win','leave','timeout']){
+  const g=start();g.history(2,0,0);trail(g);
+  const cells=()=>Array.from({length:7},(_,i)=>g.cell(i));
+  const path=cells();
+  if(end==='timeout')g.waitItems(20000);
+  else{
+   for(let i=0;i<5;i++)g.stepCell(2);
+   if(end==='win')for(let i=0;i<5;i++)g.stepCell(2);
+   else g.stepCell(3);
+  }
+  const step=end==='win'?7:end==='leave'?2:0;
+  assert.equal(g.probe(10),Number(end==='win'));
+  assert.deepEqual(fade(g),[2000,7,step]);
+  g.waitItems(1999);assert.deepEqual(fade(g),[1,7,step]);assert.deepEqual(cells(),path);
+  if(end==='timeout')trail(g);
+  else if(end==='leave'){g.init(123);g.key(9)}
+  else g.waitItems(1);
+  assert.deepEqual(fade(g),[0,0,0]);
+ }
 });
 check('Trail clears board, slows only after entry, pays food once after 20 seconds',()=>{
  for(const lv of [1,5]){
@@ -79,7 +175,12 @@ check('Level 5 box preserves award and eight 3D fragments',()=>{
  assert.equal(g.p[37],5);
  const sounds=()=>{const a=[];for(let f;(f=g.sound());)a.push(f);return a};
  assert(sounds().includes(16));g.init(5);g.key(9);
- assert.equal(g.p[37],0);assert(sounds().includes(17));
+ tickReady(g,2599);
+ assert.equal(g.p[37],5);assert(!sounds().includes(17));
+ tickReady(g,1);
+ assert.equal(g.p[37],0);assert.equal(sounds().filter(f=>f===17).length,1);
+ tickReady(g,4500); // Finish the 7100 ms animation without paying again.
+ assert(!sounds().includes(17));
 });
 check('Routes fit all layouts and admit the five-cell snake',()=>{
  const routes=new Set();
@@ -111,7 +212,9 @@ check('1.13 migration keeps 3D appearance, wallet and pending box',()=>{
  new Uint8Array(next.memory.buffer,next.playersData(),old.length).set(old);
  assert.equal(next.loadPlayers(123,old.length),1);
  assert.equal(next.state(24),0);assert.equal(next.p[1],312);assert.equal(next.p[37],3);
- next.key(9);assert.equal(next.p[37],0);
+ next.key(9);tickReady(next,2599);
+ assert.equal(next.p[37],3);assert.equal(next.p[1],312);
+ tickReady(next,1);assert.equal(next.p[37],0);
 });
 check('Successful Trail advances only this player and survives reload',()=>{
  const g=start();

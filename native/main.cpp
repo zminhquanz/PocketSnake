@@ -38,7 +38,7 @@ static void applyOrientation(int mode){
     applied=mode;
 }
 extern "C" JNIEXPORT void JNICALL
-Java_org_pocketsnake_game_PocketActivity_setInsets(JNIEnv*,jclass,jint l,jint t,jint r,jint b){
+Java_com_quanvu_pocketsnake_PocketActivity_setInsets(JNIEnv*,jclass,jint l,jint t,jint r,jint b){
     safe[0]=l;safe[1]=t;safe[2]=r;safe[3]=b;
 }
 const char* prefix="#version 300 es\nprecision highp float;\nprecision highp int;\n";
@@ -99,6 +99,11 @@ struct Game {
         key=find("key");pointer=find("pointer");frame=find("frame");
         sound=find("sound");state=find("state");
         insets=find("insets");
+#ifdef __ANDROID__
+        check(m3_CallV(find("touchPlatform"),1));
+#else
+        check(m3_CallV(find("touchPlatform"),0));
+#endif
         data=result(find("buffer"));save=result(playersData);size=result(find("playersSize"));
     }
     ~Game(){m3_FreeRuntime(runtime);m3_FreeEnvironment(env);}

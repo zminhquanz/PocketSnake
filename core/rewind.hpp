@@ -81,6 +81,7 @@ void reset(){
     for(int j=1;j<foodSlots;j++)spawn(j,true);
     resetItems();
 }
+int plannedDir(){return queued?turns[queued-1]:(travel?travel:dir);}
 void turn(int d){
     if(portrait())d=d==Up?Left:d-1;
     // No distance has been covered toward an obstacle. A last-moment
@@ -88,7 +89,7 @@ void turn(int d){
     if(travel&&blocked&&!queued&&d!=travel&&d!=((dir+1)%4+1)){
         travel=elapsed=0;
     }
-    int prev=queued?turns[queued-1]:(travel?travel:dir);
+    int prev=plannedDir();
     if(queued<2&&d!=prev&&((d+2-1)%4+1)!=prev)turns[queued++]=d;
 }
 constexpr int minRewindLength=3;

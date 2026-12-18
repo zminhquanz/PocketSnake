@@ -6,7 +6,7 @@ int platform,active=1,request,failed;
 API(renderer) void renderer(int host,int current,int unavailable){
     platform=host;active=current;failed=unavailable;request=0;
 }
-bool list,populationPanel;
+bool list,populationPanel,touchPanel;
 int cursor,drag,focus;
 constexpr int actions[]={MusicSwitch,MusicVolume,SongList,SfxSwitch,SfxVolume,NextOrientation,View2D,UseGL,Return};
 constexpr int rows=sizeof(actions)/sizeof(actions[0]);
@@ -14,7 +14,7 @@ constexpr int trackLeft=-81,trackWidth=124;
 constexpr int viewActions[]={View2D,View3D,ViewLowPoly};
 bool viewAction(int a){return a==View2D||a==View3D||a==ViewLowPoly;}
 void open(){
-    previous=screen;screen=Options;list=populationPanel=false;drag=held=boost=0;steering=false;
+    previous=screen;screen=Options;list=populationPanel=touchPanel=false;drag=held=boost=0;steering=false;
     focus=rows-1;cue(SButton);
 }
 int &volume(int action){return action==MusicVolume?save.musicVolume:save.sfxVolume;}
@@ -31,6 +31,19 @@ void moveFocus(int step){
 }
 void handle(int a){
     drag=0;
+    if(a==OpenTouch){touchPanel=true;return;}
+    if(touchPanel){
+        if(a>=PickSwipe&&a<=PickTap){
+            if(a!=PickPad||androidInput)touchMode()=a-PickSwipe;
+        }else if(a==Up||a==Left||a==Down||a==Right||a==Tab){
+            int step=a==Up||a==Left?2:1;
+            int mode=(controlMode()+step)%3;
+            if(mode==Pad&&!androidInput)mode=(mode+step)%3;
+            touchMode()=mode;
+        }
+        else if(a==Back||a==Return||a==Enter||a==OpenOptions)touchPanel=false;
+        return;
+    }
     if(a==OpenArenaSettings){populationPanel=true;return;}
     if(populationPanel){
         if(a>=PopulationAuto&&a<=PopulationHigh)populationMode()=a-PopulationAuto;
@@ -58,7 +71,7 @@ void handle(int a){
             if(current==SfxVolume)cue(SFruit);
             return;
         }
-        if(current==Return){if(a==Right)populationPanel=true;return;}
+        if(current==Return){if(a==Right)populationPanel=true;else touchPanel=true;return;}
         if(current==NextOrientation)a=a==Right?NextOrientation:PrevOrientation;
         else if(current==UseGL)a=a==Right?UseGPU:UseGL;
         else a=current==View2D?viewActions[clamp(save.viewMode+(a==Right?1:-1),int(FlatView),int(LowPolyView))]:current;

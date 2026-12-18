@@ -16,7 +16,10 @@ struct Book {
     int orientation;
     int uiThemes[capacity];
     int population;
+    int touch;
+    grid::TrailHistory history[capacity];
 } book;
+constexpr int populationBookSize=__builtin_offsetof(Book,touch);
 constexpr int themeBookSize=__builtin_offsetof(Book,population);
 constexpr int orientationBookSize=__builtin_offsetof(Book,uiThemes);
 static_assert(orientationBookSize==1288);
@@ -85,6 +88,7 @@ void submit(){
         int id=book.count++;
         book.entries[id]={{},draft,(unsigned char)face};
         book.layouts[id]={1,0};book.looks[id]={};book.trails[id]=book.uiThemes[id]=0;
+        book.history[id]={};
         activate(id);
     }else{
         auto &p=book.entries[cursor];p.name=draft;p.avatar=face;page=List;
@@ -100,8 +104,10 @@ void removeSelected(){
         book.layouts[i]=book.layouts[i+1];
         book.looks[i]=book.looks[i+1];book.trails[i]=book.trails[i+1];
         book.uiThemes[i]=book.uiThemes[i+1];
+        book.history[i]=book.history[i+1];
     }
     book.layouts[book.count]={};book.looks[book.count]={};book.trails[book.count]=book.uiThemes[book.count]=0;
+    book.history[book.count]={};
     book.entries[book.count]={};
     if(removingCurrent)activate(0);
     open();
@@ -141,6 +147,8 @@ void handle(int a){
 }
 }
 int &theme3D(){return users::book.uiThemes[users::book.active];}
+int &touchMode(){return users::book.touch;}
+grid::TrailHistory &grid::trailHistory(){return users::book.history[users::book.active];}
 int &orientation(){return users::book.orientation;}
 int &grid::finishedTrails(){return users::book.trails[users::book.active];}
 int &squareSnake(){return users::book.looks[users::book.active].square[save.viewMode!=FlatView];}
@@ -153,13 +161,14 @@ API(playersData) int playersData(){
 API(playersSize) int playersSize(){return sizeof(users::book);}
 API(init) void init(int n){
     prepare(n);
-    users::book={users::magic,1,0,{{save,{"PLAYER 1"},0}},{{1,0}},{},{},0,{},0};
+    users::book={users::magic,1,0,{{save,{"PLAYER 1"},0}},{{1,0}},{},{},0,{},0,0,{}};
 }
 API(loadPlayers) int loadPlayers(int n,int bytes){
     using namespace users;
     seed=n?unsigned(n):1;
-    if(bytes==sizeof(Book)||bytes==themeBookSize||bytes==orientationBookSize||bytes==trailBookSize||bytes==appearanceBookSize||bytes==challengeBookSize||bytes==oldBookSize){
-        if(bytes<int(sizeof(Book))||book.population<0||book.population>3)book.population=0;
+    if(bytes==sizeof(Book)||bytes==populationBookSize||bytes==themeBookSize||bytes==orientationBookSize||bytes==trailBookSize||bytes==appearanceBookSize||bytes==challengeBookSize||bytes==oldBookSize){
+        if(bytes<int(sizeof(Book))||book.touch<Swipe||book.touch>Tap)book.touch=Swipe;
+        if(bytes<populationBookSize||book.population<0||book.population>3)book.population=0;
         if(bytes<orientationBookSize||book.orientation<0||book.orientation>2)book.orientation=0;
         if(book.tag!=magic||book.count<1||book.count>capacity||
            book.active<0||book.active>=book.count)return 0;
@@ -169,6 +178,10 @@ API(loadPlayers) int loadPlayers(int n,int bytes){
                 book.uiThemes[i]=0;
             if(bytes<appearanceBookSize)book.looks[i]={};
             book.trails[i]=bytes>=trailBookSize?clamp(book.trails[i],0,1000000):0;
+            auto &h=book.history[i];
+            if(bytes<int(sizeof(Book))||h.created<0||h.created>1000000||h.last<0||
+               h.last>=int(sizeof(grid::routes)/sizeof(grid::routes[0]))||h.won<0||h.won>1)
+                h={book.trails[i],min(3,max(0,book.trails[i]-1)),1};
             for(int &value:book.looks[i].square)value&=1;
             auto &entry=book.layouts[i];
             if(bytes==oldBookSize)entry={1,0};

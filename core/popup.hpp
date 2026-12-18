@@ -1,4 +1,34 @@
 namespace options {
+// One tile at two scales. The opaque edge isolates the light from the selected fill.
+void touchIcon(int mode,float x,float y,float s){
+    constexpr int cyan=0x65ffff,teal=0x037f89,deep=0x031422;
+    y-=s;
+    glow(x,y+s,8*s,0x00edff,.55f);
+    for(int row=-5;row<=5;row++){
+        float half=(8-absf(row)*1.25f)*s;
+        rect(x-half,y+(row-.5f)*s,2*half,3*s,deep);
+        rect(x-half,y+(row-.5f)*s,2*half,1.05f*s,teal);
+        rect(x-half+s,y+(row-.5f)*s,2*(half-s),1.05f*s,0x073446);
+    }
+    glow(x,y,5*s,0x00faff,.65f);
+    if(mode==Swipe){
+        rect(x-5*s,y-s,7*s,2*s,cyan);
+        for(int i=0;i<3;i++){
+            float at=x+(1+i)*s;
+            rect(at,y-(3-i)*s,2*s,(6-2*i)*s,cyan);
+        }
+    }else if(mode==Pad){
+        for(int d=Up;d<=Left;d++){
+            float a=x+3.4f*s*dx[d],b=y+2.4f*s*dy[d];
+            ball(a,b,1.85f*s,cyan);
+            ball(a,b,.84f*s,deep);
+        }
+    }else{
+        ball(x,y,4*s,cyan);
+        ball(x,y,2.7f*s,deep);
+        ball(x,y,1.35f*s,cyan);
+    }
+}
 void channel(int x,int y,bool music){
     bool on=!save.mute&&!(music?save.musicOff:save.sfxOff);
     int level=music?save.musicVolume:save.sfxVolume;
@@ -24,6 +54,20 @@ void popup(){
     int x=CX,y=CY;
     shade(ink,.58f);
     frameBox(x-104,y-122,208,244,panel,edgeColor);
+    if(touchPanel){
+        text("REWIND TOUCH",x,y-97,1.8f,gold);
+        constexpr const char* names[]={"SWIPE","D-PAD","TAP"};
+        constexpr const char* help[]={"SWIPE IN FOUR DIRECTIONS","PRESS AN ARROW TO TURN","TAP EITHER SIDE OF HEAD"};
+        for(int i=0;i<3;i++){
+            if(i==Pad&&!androidInput)continue;
+            int row=androidInput?y-56+44*i:y-28+28*i;
+            button(PickSwipe+i,x,row,158,32,names[i],controlMode()==i);
+            touchIcon(i,x-49,row,2);
+        }
+        text(help[controlMode()],x,y+69,1.1f,lavender);
+        button(Return,x,y+104,144,18,"BACK",true);
+        return;
+    }
     if(populationPanel){
         text("ARENA BOTS",x,y-99,1.8f,gold);
         for(int i=0;i<4;i++){
@@ -86,8 +130,9 @@ void popup(){
         failed==1?"GL UNAVAILABLE":active==2?(platform?"WGPU NATIVE":"ACTIVE / WEBGPU"):
         platform==1?"NATIVE / OPENGL 3.3":platform==2?"NATIVE / OPENGL ES 3.0":"ACTIVE / WEBGL 2";
     text(status,x,y+(save.viewMode?87:84),1,failed?gold:lavender);
-    button(Return,x-26,y+104,92,18,"DONE",true,-1,1.24f);
-    button(OpenArenaSettings,x+62,y+104,65,18,"ARENA",false,-1,1.14f);
+    button(OpenTouch,x-65,y+104,57,18,"TOUCH",false,-1,1.14f);
+    button(Return,x,y+104,57,18,"DONE",true,-1,1.18f);
+    button(OpenArenaSettings,x+65,y+104,57,18,"ARENA",false,-1,1.14f);
     text(">",x-98,y+rowY[focus],.9f,gold);
 }
 }

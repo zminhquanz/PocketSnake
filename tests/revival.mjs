@@ -7,8 +7,14 @@ function game(wallet=0,seed=123,box=false){
   g.init(seed);
   const p=new Int32Array(g.memory.buffer,g.profile(),45);
   p[1]=wallet;p[37]=+box;
-  g.key(9);g.key(2);
+  g.key(9);
   const tick=ms=>{while(ms>0){g.frame(Math.min(ms,50),1152,648);ms-=50}};
+  if(box){
+    assert.equal(p[37],1);
+    tick(2600);
+    assert.equal(p[37],0);assert.equal(g.state(),3);
+  }
+  g.key(2);
   const crash=()=>{g.isolateMeal();g.clearLane();g.stepCell(2);g.crashAfter(30);tick(1300)};
   return {...g,p,tick,crash};
 }
@@ -89,7 +95,7 @@ test('Mystery point amounts only use the purchased score multiplier',()=>{
     const a=game(0,seed,true);
     if(!a.state(1))continue;
     const b=game();b.p[25]=40;b.p[15]=4;b.p[37]=1;
-    b.init(seed);b.key(9);assert.equal(b.state(1),a.state(1)*4);
+    b.init(seed);b.key(9);b.tick(2600);assert.equal(b.state(1),a.state(1)*4);
     found=true;break;
   }
   assert(found);

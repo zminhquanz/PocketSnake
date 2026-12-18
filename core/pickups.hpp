@@ -84,6 +84,7 @@ void resetItems(){
     paidRewinds=0;attempts=5;boxOffered=false;
     shield=plasma=zap=pollen=pollenCount=lastPoints=0;
     pathLength=pathStep=pathTime=notice=0;
+    trailAge=trailFade=trailFadeLength=trailFadeStep=0;
     rateBonus=0;rotation=20000;
     int opening=cols*4+7;
     if(level(HeadStart-1)>1){
@@ -91,7 +92,7 @@ void resetItems(){
         if(findItem(opening)<0&&!wall(opening%cols,opening/cols))pickup[openingSlot]=opening;
         else spawn(openingSlot,true);
     }
-    gifts();
+    gift::start();
 }
 int paradisePoints(){
     constexpr int rate[]={100,80,60,50,45,40,35,30,25,20,15,10};
@@ -182,6 +183,8 @@ void updateItems(int dt){
     shield=max(0,shield-dt);plasma=max(0,plasma-dt);flash=max(0,flash-dt);
     notice=max(0,notice-dt);zap=max(0,zap-dt);
     if(pathLength){updatePath(dt);return;}
+    trailFade=max(0,trailFade-dt);
+    if(!trailFade)trailFadeLength=trailFadeStep=0;
     for(int j=firstPower;j<slots;j++)if(expiry[j]>0){
         expiry[j]=max(0,expiry[j]-dt);
         if(!expiry[j])pickup[j]=-1;

@@ -8,6 +8,9 @@ constexpr Route routes[]={
     {8,{19,11,-19,-10}}, {18,{2,-3,-3,3,-2,-5,7,7,-9,-7}}
 };
 int trailReward,trailAge;
+int trailFade,trailFadeLength,trailFadeStep;
+struct TrailHistory {int created,last,won;};
+TrailHistory &trailHistory();
 int &finishedTrails();
 void refill(){
     int food=0;
@@ -21,6 +24,8 @@ void refill(){
 }
 void endPath(bool success){
     if(!pathLength)return;
+    trailHistory().won=success;
+    trailFade=2000;trailFadeLength=pathLength;trailFadeStep=pathStep;
     pathTime=pathLength=pathStep=0;
     if(success){
         quests::track(quests::FinishTrail);
@@ -29,7 +34,7 @@ void endPath(bool success){
         creditFruit(trailReward);
         cue(STrailblazerCompleted);announceAmount("TRAIL / FOOD",trailReward);
     }else{
-        --attempts;
+        attempts=max(0,attempts-1);
         cue(STrailblazerFailed);announce("TRAIL ENDED");
     }
     refill();
@@ -58,7 +63,8 @@ bool fitRoute(const Route &route){
             int dx0=a-body[0]%cols,dy0=b-body[0]/cols;
             int cost=dx0*dx0+dy0*dy0;
             if(cost<9||occupied(p,size)||wall(a,b))continue;
-            // Leave room to approach the entry arrow from the correct side.
+            // First run is horizontal. Allow either side approach or straight ahead.
+            if(wall(a-sx,b)&&wall(a,b-1)&&wall(a,b+1))continue;
             int rank=int(absf(cost-16)+absf(dy0)*3)+(dx0*sx<0?20:0);
             if(rank>=best)continue;
             bool fits=true;
@@ -74,9 +80,21 @@ bool fitRoute(const Route &route){
 void startPath(){
     constexpr int total=sizeof(routes)/sizeof(routes[0]);
     int done=finishedTrails();
-    int index=done<4?done:4+randomN(total-4);
+    auto &history=trailHistory();
+    bool special=done>=4&&history.created%10==9;
+    int index=done;
+    if(special)index=total/2+randomN(total-total/2);
+    else if(done>=4){
+        int first=history.won?clamp(history.last+1,0,total-3):clamp(history.last-3,1,total-3);
+        index=first+randomN(3);
+    }
     while(index>=0&&!fitRoute(routes[index]))--index;
     if(index<0){announce("NO CLEAR TRAIL");return;}
+    if(history.created<1000000)++history.created;
+    if(!special)history.last=index;
+    // A crash, restart or exit can skip endPath(). Only completion records a win.
+    history.won=0;
+    trailFade=trailFadeLength=trailFadeStep=0;
     for(int &p:pickup)p=-1;
     magnet=pollen=pollenCount=zap=0;bonusIndex=71;
     pathStep=trailAge=0;pathTime=20000;
@@ -87,6 +105,8 @@ void followPath(){
         if(pathStep)endPath(false);
         return;
     }
+    // Crossing from the second cell would require an immediate reversal.
+    if(!pathStep&&size>1&&body[1]==path[1])return;
     constexpr int notes[]={38,39,40,41,42,43,44,45,46,35,36,37};
     cue(notes[pathStep%12]);
     if(!pathStep){pathTime=0;notice=0;}
@@ -98,5 +118,5 @@ void updatePath(int dt){
     int prior=pathTime;
     pathTime-=dt;
     if(pathTime<=0)endPath(false);
-    else if(prior/1000!=pathTime/1000&&pathTime<5000)cue(STrailblazerArrow);
+    else if((prior-1)/1000!=(pathTime-1)/1000)cue(STrailblazerArrow);
 }

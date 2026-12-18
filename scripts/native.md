@@ -26,7 +26,7 @@ On Android, use `SDL_WINDOW_RESIZABLE | SDL_WINDOW_FULLSCREEN_DESKTOP` and add `
 ## Outputs
 
 - `dist/windows/PocketSnake.exe` is an x64 Release build with static SDL2 and MSVC runtime. Distribute the entire `dist/windows` directory, including `wgpu_native.dll`, the Wasm module, shaders, audio, atlas and `licenses/`.
-- `dist/PocketSnake.apk` is a debuggable arm64-v8a APK for API 23 and above, targeting API 36, with GLES 3, fullscreen theme, portrait and landscape support. The package is `org.pocketsnake.game`. The APK includes `lib/arm64-v8a/libwgpu_native.so`. The assets are at the APK assets root with notices under `assets/licenses/`.
+- `dist/PocketSnake.apk` is a debuggable arm64-v8a APK for API 23 and above, targeting API 36, with GLES 3, fullscreen theme, portrait and landscape support. The package is `com.quanvu.pocketsnake`. The APK includes `lib/arm64-v8a/libwgpu_native.so`. The assets are at the APK assets root with notices under `assets/licenses/`.
 - The Android build uses SDLActivity, D8, AAPT2, zipalign and apksigner directly. It checks the exported entry point, signature and 16 KB ZIP alignment. The local debug key at `.work/native-build/debug.keystore` is for development only. Keep it to update existing debug installs. A new key changes the signing identity.
 
 The script copies the SDL2, HIDAPI, yuv2rgb and wasm3 license files from the dependency sources. Android also includes notices for the NDK CPU features code and LLVM runtime.

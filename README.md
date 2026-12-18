@@ -1,4 +1,4 @@
-# Pocket Snake 1.22.0
+# Pocket Snake 1.23.0
 
 Game rắn săn mồi cho Web, Windows và Android. Cả ba phiên bản dùng chung lõi WebAssembly. Trong **Options → View**, chọn **2D**, **3D** hoặc **Low-poly** bằng thao tác chạm hoặc phím trái/phải.
 
@@ -11,6 +11,10 @@ Game rắn săn mồi cho Web, Windows và Android. Cả ba phiên bản dùng c
 | Android ARM64 | Cài `PocketSnake.apk` trên Android 6.0 trở lên. Bản thử dùng chữ ký debug. |
 
 - **Rewind** có điều khiển Classic hoặc Smooth, vật phẩm nâng cấp và hồi sinh sau va chạm. Hoàn thành Quests để mở bản đồ.
+- Mở **Options → Touch** để chọn điều khiển Rewind. **Swipe** mặc định nhận một lượt rẽ mỗi lần vuốt. Vuốt ngược để quay đầu qua hai góc vuông. **D-pad** dành cho Android và trình duyệt Android, đặt bên phải sân khi nằm ngang và dưới sân khi dựng dọc. Windows dùng Swipe hoặc Tap.
+- Với **Tap**, khi rắn đi ngang, chạm phía trên hoặc dưới đầu rắn. Khi đi dọc, chạm bên trái hoặc phải đầu rắn. Chọn **Straight** khi đang chờ để đi tiếp theo hướng hiện tại.
+- Nhặt **Gift Box** rồi chọn **Restart** hoặc về **Home → Play** trong Rewind. Hộp mở và trao quà sau 2,6 giây. Bạn vẫn có thể điều khiển rắn trong lúc hộp mở. Xem [chi tiết Gift Box và biểu tượng Touch](docs/gift-rea.md).
+- **Trail** cho 20 giây để đến mũi tên. Từ đó, đi đúng từng ô sáng theo thứ tự. Đường đã qua sáng lên và cả đường mờ dần khi kết thúc. Xem [đối chiếu Snake Rewind bằng REA](docs/rewind-rea.md).
 - **Arena** có bản đồ 3.840 × 3.840, tối đa 1.000 bot, ba mức độ khó và bảng xếp hạng. Rắn lớn dần khi ăn, camera zoom ra mượt theo chiều dài. Mồi Arena chỉ dùng trong trận, không cộng vào ví mua đồ hoặc tổng mồi thu hoạch.
 - Trong **Options → Arena**, chọn **Low** (100 bot), **Medium** (500), **High** (1.000) hoặc **Auto**. Auto đo thời gian xử lý CPU và điều chỉnh số bot từng bước trong trận, có thể chọn mọi số lượng từ 100 đến 1.000. Lựa chọn được lưu trên thiết bị và áp dụng khi bắt đầu trận.
 - Dùng **WASD**, phím mũi tên hoặc thao tác chạm để di chuyển. Nhấn **Space** để tua khi được đề nghị hoặc tăng tốc trong Arena. Nhấn **Esc** để tạm dừng.
